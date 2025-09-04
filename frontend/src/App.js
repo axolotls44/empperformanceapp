@@ -1219,7 +1219,29 @@ const ProfileView = ({ user, onProfileUpdate }) => {
         confirm_password: ''
       });
     } catch (error) {
-      setError(error.response?.data?.detail || 'Failed to update profile');
+      // Handle different types of errors from the backend
+      let errorMessage = 'Failed to update profile';
+      
+      if (error.response?.data) {
+        const errorData = error.response.data;
+        
+        // Handle FastAPI validation errors (422 status)
+        if (error.response.status === 422 && errorData.detail && Array.isArray(errorData.detail)) {
+          // Extract first validation error message
+          const firstError = errorData.detail[0];
+          errorMessage = `Validation error: ${firstError.msg}`;
+        } 
+        // Handle single error message
+        else if (typeof errorData.detail === 'string') {
+          errorMessage = errorData.detail;
+        }
+        // Handle error object with message
+        else if (errorData.message) {
+          errorMessage = errorData.message;
+        }
+      }
+      
+      setError(errorMessage);
     } finally {
       setLoading(false);
     }
