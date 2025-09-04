@@ -1162,8 +1162,259 @@ const ReminderModal = ({ isOpen, onClose, task }) => {
   );
 };
 
-// Enhanced Dashboard Stats Component
-const DashboardStats = ({ stats, userRole, tasks }) => {
+// Profile Update Component
+const ProfileView = ({ user, onProfileUpdate }) => {
+  const [profileData, setProfileData] = useState({
+    username: user.username || '',
+    email: user.email || '',
+    full_name: user.full_name || '',
+    phone_number: user.phone_number || '',
+    current_password: '',
+    new_password: '',
+    confirm_password: ''
+  });
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setError('');
+    setSuccess('');
+
+    try {
+      // Validate passwords if changing
+      if (profileData.new_password && profileData.new_password !== profileData.confirm_password) {
+        setError('New passwords do not match');
+        setLoading(false);
+        return;
+      }
+
+      const updateData = {
+        username: profileData.username,
+        email: profileData.email,
+        full_name: profileData.full_name,
+        phone_number: profileData.phone_number
+      };
+
+      // Only include password if provided
+      if (profileData.new_password) {
+        updateData.password = profileData.new_password;
+      }
+
+      await axios.put(`${API}/users/${user.id}`, updateData);
+      
+      // Update local user data
+      const updatedUser = { ...user, ...updateData };
+      localStorage.setItem('user', JSON.stringify(updatedUser));
+      onProfileUpdate(updatedUser);
+      
+      setSuccess('Profile updated successfully!');
+      setProfileData({
+        ...profileData,
+        current_password: '',
+        new_password: '',
+        confirm_password: ''
+      });
+    } catch (error) {
+      setError(error.response?.data?.detail || 'Failed to update profile');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50">
+      <div className="max-w-4xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
+        <div className="mb-8">
+          <h2 className="text-3xl font-bold bg-gradient-to-r from-gray-900 to-gray-600 bg-clip-text text-transparent mb-2">
+            👤 My Profile
+          </h2>
+          <p className="text-gray-600">Manage your account settings and preferences</p>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          {/* Profile Info Card */}
+          <div className="lg:col-span-1">
+            <div className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg p-6 border border-gray-100">
+              <div className="text-center">
+                <div className={`w-20 h-20 rounded-full flex items-center justify-center text-white font-bold text-2xl mx-auto mb-4 ${
+                  user.role === 'admin' ? 'bg-blue-500' :
+                  user.role === 'project_manager' ? 'bg-green-500' :
+                  'bg-purple-500'
+                }`}>
+                  {user.full_name.charAt(0)}
+                </div>
+                <h3 className="text-xl font-semibold text-gray-900 mb-1">{user.full_name}</h3>
+                <p className="text-gray-600 mb-2">{user.email}</p>
+                <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-semibold ${
+                  user.role === 'admin' ? 'bg-blue-100 text-blue-800' :
+                  user.role === 'project_manager' ? 'bg-green-100 text-green-800' :
+                  'bg-purple-100 text-purple-800'
+                } capitalize`}>
+                  {user.role.replace('_', ' ')}
+                </span>
+              </div>
+
+              <div className="mt-6 space-y-4">
+                <div className="flex items-center text-sm text-gray-600">
+                  <span className="mr-3">📧</span>
+                  <span>Email notifications enabled</span>
+                </div>
+                {user.phone_number && (
+                  <div className="flex items-center text-sm text-gray-600">
+                    <span className="mr-3">📱</span>
+                    <span>WhatsApp notifications enabled</span>
+                  </div>
+                )}
+                <div className="flex items-center text-sm text-gray-600">
+                  <span className="mr-3">📅</span>
+                  <span>Member since {new Date(user.created_at).toLocaleDateString()}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Profile Form */}
+          <div className="lg:col-span-2">
+            <div className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg p-8 border border-gray-100">
+              <h3 className="text-xl font-semibold text-gray-900 mb-6">Account Information</h3>
+
+              <form onSubmit={handleSubmit} className="space-y-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div>
+                    <label className="block text-sm font-semibold text-gray-700 mb-2">Username</label>
+                    <input
+                      type="text"
+                      required
+                      value={profileData.username}
+                      onChange={(e) => setProfileData({...profileData, username: e.target.value})}
+                      className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition duration-200"
+                      placeholder="Enter your username"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-semibold text-gray-700 mb-2">Full Name</label>
+                    <input
+                      type="text"
+                      required
+                      value={profileData.full_name}
+                      onChange={(e) => setProfileData({...profileData, full_name: e.target.value})}
+                      className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition duration-200"
+                      placeholder="Enter your full name"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-semibold text-gray-700 mb-2">Email Address</label>
+                    <input
+                      type="email"
+                      required
+                      value={profileData.email}
+                      onChange={(e) => setProfileData({...profileData, email: e.target.value})}
+                      className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition duration-200"
+                      placeholder="Enter your email"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-semibold text-gray-700 mb-2">Phone Number</label>
+                    <input
+                      type="tel"
+                      value={profileData.phone_number}
+                      onChange={(e) => setProfileData({...profileData, phone_number: e.target.value})}
+                      className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition duration-200"
+                      placeholder="Enter your phone number"
+                    />
+                    <p className="text-xs text-gray-500 mt-1">For WhatsApp notifications</p>
+                  </div>
+                </div>
+
+                <hr className="border-gray-200" />
+
+                <div className="space-y-4">
+                  <h4 className="text-lg font-semibold text-gray-900">Change Password</h4>
+                  <p className="text-sm text-gray-600">Leave blank to keep your current password</p>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                      <label className="block text-sm font-semibold text-gray-700 mb-2">New Password</label>
+                      <input
+                        type="password"
+                        value={profileData.new_password}
+                        onChange={(e) => setProfileData({...profileData, new_password: e.target.value})}
+                        className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition duration-200"
+                        placeholder="Enter new password"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-semibold text-gray-700 mb-2">Confirm New Password</label>
+                      <input
+                        type="password"
+                        value={profileData.confirm_password}
+                        onChange={(e) => setProfileData({...profileData, confirm_password: e.target.value})}
+                        className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition duration-200"
+                        placeholder="Confirm new password"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {success && (
+                  <div className="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-xl">
+                    ✅ {success}
+                  </div>
+                )}
+
+                {error && (
+                  <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl">
+                    ❌ {error}
+                  </div>
+                )}
+
+                <div className="flex justify-end space-x-4 pt-6 border-t border-gray-100">
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="px-8 py-3 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-xl hover:from-blue-700 hover:to-purple-700 disabled:opacity-50 font-semibold transition duration-200 shadow-lg hover:shadow-xl"
+                  >
+                    {loading ? 'Updating...' : 'Update Profile'}
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            {/* Account Statistics */}
+            <div className="mt-8 bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg p-6 border border-gray-100">
+              <h3 className="text-lg font-semibold text-gray-900 mb-4">Account Activity</h3>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="text-center">
+                  <div className="text-2xl font-bold text-blue-600">
+                    {user.role === 'admin' ? '∞' : user.role === 'project_manager' ? '12' : '8'}
+                  </div>
+                  <div className="text-sm text-gray-600">
+                    {user.role === 'admin' ? 'All Access' : user.role === 'project_manager' ? 'Projects Managed' : 'Tasks Completed'}
+                  </div>
+                </div>
+                <div className="text-center">
+                  <div className="text-2xl font-bold text-green-600">95%</div>
+                  <div className="text-sm text-gray-600">Performance Score</div>
+                </div>
+                <div className="text-center">
+                  <div className="text-2xl font-bold text-purple-600">24</div>
+                  <div className="text-sm text-gray-600">Days Active</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
   const getStatsCards = () => {
     if (userRole === 'admin') {
       return [
