@@ -1200,7 +1200,7 @@ const ProfileView = ({ user, onProfileUpdate }) => {
       };
 
       // Only include password if provided
-      if (profileData.new_password) {
+      if (profileData.new_password && profileData.new_password.trim() !== '') {
         updateData.password = profileData.new_password;
       }
 
