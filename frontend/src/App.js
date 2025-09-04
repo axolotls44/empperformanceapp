@@ -420,7 +420,8 @@ const UserModal = ({ isOpen, onClose, onUserSaved, user = null }) => {
     email: '',
     password: '',
     role: 'team_member',
-    full_name: ''
+    full_name: '',
+    phone_number: ''
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -432,7 +433,8 @@ const UserModal = ({ isOpen, onClose, onUserSaved, user = null }) => {
         email: user.email || '',
         password: '', // Don't prefill password
         role: user.role || 'team_member',
-        full_name: user.full_name || ''
+        full_name: user.full_name || '',
+        phone_number: user.phone_number || ''
       });
     } else {
       setUserData({
@@ -440,7 +442,8 @@ const UserModal = ({ isOpen, onClose, onUserSaved, user = null }) => {
         email: '',
         password: '',
         role: 'team_member',
-        full_name: ''
+        full_name: '',
+        phone_number: ''
       });
     }
   }, [user, isOpen]);
@@ -521,6 +524,17 @@ const UserModal = ({ isOpen, onClose, onUserSaved, user = null }) => {
             </div>
 
             <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-2">Phone Number</label>
+              <input
+                type="tel"
+                value={userData.phone_number}
+                onChange={(e) => setUserData({...userData, phone_number: e.target.value})}
+                className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition duration-200"
+                placeholder="Enter phone number (for WhatsApp)"
+              />
+            </div>
+
+            <div>
               <label className="block text-sm font-semibold text-gray-700 mb-2">Role</label>
               <select
                 required
@@ -534,7 +548,7 @@ const UserModal = ({ isOpen, onClose, onUserSaved, user = null }) => {
               </select>
             </div>
 
-            <div className="md:col-span-2">
+            <div>
               <label className="block text-sm font-semibold text-gray-700 mb-2">
                 Password {user && '(leave blank to keep current)'}
               </label>
