@@ -304,7 +304,7 @@ async def get_current_user_profile(current_user: dict = Depends(get_current_user
 
 @api_router.put("/users/me", response_model=UserResponse)
 async def update_current_user_profile(
-    profile_update: UserCreate,
+    profile_update: UserUpdate,
     current_user: dict = Depends(get_current_user)
 ):
     """Allow users to update their own profile"""
