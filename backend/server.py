@@ -13,6 +13,9 @@ from datetime import datetime, timedelta
 from passlib.context import CryptContext
 import jwt
 from enum import Enum
+import aiohttp
+import asyncio
+import json
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
