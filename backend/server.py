@@ -134,6 +134,41 @@ class TaskUpdate(BaseModel):
     priority: Optional[TaskPriority] = None
     due_date: Optional[datetime] = None
 
+class ProjectUpdate(BaseModel):
+    name: Optional[str] = None
+    description: Optional[str] = None
+    deadline: Optional[datetime] = None
+    manager_id: Optional[str] = None
+
+class ProjectResponse(BaseModel):
+    id: str
+    name: str
+    description: str
+    deadline: Optional[datetime] = None
+    manager_id: str
+    manager_name: str
+    team_members: List[str] = Field(default_factory=list)
+    team_member_names: List[str] = Field(default_factory=list)  
+    task_count: int = 0
+    completed_tasks: int = 0
+    created_at: datetime
+    updated_at: datetime
+
+class WeeklyStats(BaseModel):
+    week_start: datetime
+    week_end: datetime
+    tasks_created: int = 0
+    tasks_completed: int = 0
+    projects_created: int = 0
+
+class MonthlyStats(BaseModel):
+    month: int
+    year: int
+    tasks_created: int = 0
+    tasks_completed: int = 0
+    projects_created: int = 0
+    productivity_score: float = 0.0
+
 # Helper Functions
 def hash_password(password: str) -> str:
     return pwd_context.hash(password)
