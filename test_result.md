@@ -575,6 +575,8 @@ agent_communication:
       message: "Completed comprehensive notification system with WhatsApp and email capabilities using Emergent LLM key. Enhanced user management with phone numbers, advanced reminder interface with notification options, and rich notification content including task details. Ready for comprehensive notification testing."
     - agent: "main" 
       message: "PROFILE UPDATE BUG FIX: Identified and fixed the 'update not works' issue. Root cause was missing PUT /users/me endpoint - frontend was trying to call admin-only /users/{user_id} endpoint. Added new self-profile update endpoint and updated frontend accordingly. Ready for backend testing of profile update functionality."
+    - agent: "main"
+      message: "PHONE NUMBER UPDATE ISSUE RESOLVED: User reported phone/WhatsApp number updates not working. Root cause: frontend missing required 'role' field in update request. Fixed by adding role: user.role to updateData. Backend testing confirms ALL profile updates now work perfectly including phone numbers in multiple formats. Issue completely resolved."
     - agent: "testing"
       message: "PROFILE UPDATE TESTING COMPLETE: ✅ Successfully tested the PUT /users/me endpoint fix. All functionality working correctly: authentication required, profile retrieval, field updates (username, email, full_name, phone_number), password hashing, duplicate prevention, and role preservation. The 'update not works' bug has been fully resolved. Created comprehensive backend_test.py for future testing. No critical issues found."
     - agent: "testing"
