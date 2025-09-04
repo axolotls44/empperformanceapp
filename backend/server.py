@@ -405,7 +405,6 @@ async def update_task(
 
 # Task Reminder Routes
 class ReminderCreate(BaseModel):
-    task_id: str
     message: str
 
 class TaskReminder(BaseModel):
