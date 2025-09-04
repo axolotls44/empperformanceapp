@@ -305,7 +305,7 @@ async def create_project(
     await db.projects.insert_one(project.dict())
     return project
 
-@api_router.get("/projects", response_model=List[Project])
+@api_router.get("/projects", response_model=List[ProjectResponse])
 async def get_projects(current_user: dict = Depends(get_current_user)):
     if current_user["role"] == UserRole.ADMIN:
         projects = await db.projects.find().to_list(1000)
@@ -314,12 +314,122 @@ async def get_projects(current_user: dict = Depends(get_current_user)):
     else:  # Team member
         projects = await db.projects.find({"team_members": current_user["id"]}).to_list(1000)
     
-    return [Project(**project) for project in projects]
+    # Enrich projects with additional data
+    enriched_projects = []
+    for project in projects:
+        # Get manager info
+        manager = await db.users.find_one({"id": project["manager_id"]})
+        manager_name = manager["full_name"] if manager else "Unknown"
+        
+        # Get team member names
+        team_member_names = []
+        if project.get("team_members"):
+            team_members = await db.users.find({"id": {"$in": project["team_members"]}}).to_list(1000)
+            team_member_names = [member["full_name"] for member in team_members]
+        
+        # Get task counts
+        task_count = await db.tasks.count_documents({"project_id": project["id"]})
+        completed_tasks = await db.tasks.count_documents({"project_id": project["id"], "status": "completed"})
+        
+        enriched_project = ProjectResponse(
+            **project,
+            manager_name=manager_name,
+            team_member_names=team_member_names,
+            task_count=task_count,
+            completed_tasks=completed_tasks
+        )
+        enriched_projects.append(enriched_project)
+    
+    return enriched_projects
+
+@api_router.put("/projects/{project_id}", response_model=ProjectResponse)
+async def update_project(
+    project_id: str,
+    project_update: ProjectUpdate,
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.PROJECT_MANAGER]))
+):
+    project = await db.projects.find_one({"id": project_id})
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+    
+    # Check permissions for project managers
+    if current_user["role"] == UserRole.PROJECT_MANAGER and project["manager_id"] != current_user["id"]:
+        raise HTTPException(status_code=403, detail="Not authorized to update this project")
+    
+    # Prepare update data
+    update_data = {k: v for k, v in project_update.dict().items() if v is not None}
+    if update_data:
+        update_data["updated_at"] = datetime.utcnow()
+        await db.projects.update_one({"id": project_id}, {"$set": update_data})
+    
+    # Return updated project with enriched data
+    updated_project = await db.projects.find_one({"id": project_id})
+    manager = await db.users.find_one({"id": updated_project["manager_id"]})
+    manager_name = manager["full_name"] if manager else "Unknown"
+    
+    team_member_names = []
+    if updated_project.get("team_members"):
+        team_members = await db.users.find({"id": {"$in": updated_project["team_members"]}}).to_list(1000)
+        team_member_names = [member["full_name"] for member in team_members]
+    
+    task_count = await db.tasks.count_documents({"project_id": project_id})
+    completed_tasks = await db.tasks.count_documents({"project_id": project_id, "status": "completed"})
+    
+    return ProjectResponse(
+        **updated_project,
+        manager_name=manager_name,
+        team_member_names=team_member_names,
+        task_count=task_count,
+        completed_tasks=completed_tasks
+    )
+
+@api_router.delete("/projects/{project_id}")
+async def delete_project(
+    project_id: str,
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    project = await db.projects.find_one({"id": project_id})
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+    
+    # Delete all tasks associated with the project
+    await db.tasks.delete_many({"project_id": project_id})
+    await db.task_reminders.delete_many({"task_id": {"$in": []}})  # Clean up reminders
+    
+    # Delete the project
+    await db.projects.delete_one({"id": project_id})
+    
+    return {"message": "Project and associated tasks deleted successfully"}
+
+@api_router.put("/projects/{project_id}/manager")
+async def assign_project_manager(
+    project_id: str,
+    manager_id: str,
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    # Verify project exists
+    project = await db.projects.find_one({"id": project_id})
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+    
+    # Verify new manager exists and has correct role
+    manager = await db.users.find_one({"id": manager_id})
+    if not manager or manager["role"] not in [UserRole.PROJECT_MANAGER, UserRole.ADMIN]:
+        raise HTTPException(status_code=400, detail="Invalid project manager")
+    
+    # Update project manager
+    await db.projects.update_one(
+        {"id": project_id},
+        {"$set": {"manager_id": manager_id, "updated_at": datetime.utcnow()}}
+    )
+    
+    return {"message": "Project manager assigned successfully"}
 
 @api_router.put("/projects/{project_id}/team-members")
-async def add_team_member(
+async def manage_team_members(
     project_id: str,
     user_id: str,
+    action: str,  # "add" or "remove"
     current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.PROJECT_MANAGER]))
 ):
     # Verify project exists and user has permission
@@ -335,39 +445,143 @@ async def add_team_member(
     if not user or user["role"] != UserRole.TEAM_MEMBER:
         raise HTTPException(status_code=400, detail="Invalid team member")
     
-    # Add team member if not already added
-    if user_id not in project["team_members"]:
+    # Add or remove team member
+    if action == "add":
+        if user_id not in project.get("team_members", []):
+            await db.projects.update_one(
+                {"id": project_id},
+                {"$push": {"team_members": user_id}, "$set": {"updated_at": datetime.utcnow()}}
+            )
+    elif action == "remove":
         await db.projects.update_one(
             {"id": project_id},
-            {"$push": {"team_members": user_id}, "$set": {"updated_at": datetime.utcnow()}}
+            {"$pull": {"team_members": user_id}, "$set": {"updated_at": datetime.utcnow()}}
         )
+    else:
+        raise HTTPException(status_code=400, detail="Invalid action. Use 'add' or 'remove'")
     
-    return {"message": "Team member added successfully"}
+    return {"message": f"Team member {action}ed successfully"}
 
-@api_router.get("/projects/{project_id}/team-members", response_model=List[UserResponse])
-async def get_project_team_members(
-    project_id: str,
-    current_user: dict = Depends(require_role([UserRole.PROJECT_MANAGER, UserRole.ADMIN]))
-):
-    project = await db.projects.find_one({"id": project_id})
-    if not project:
-        raise HTTPException(status_code=404, detail="Project not found")
+# Weekly and Monthly Analytics Routes
+@api_router.get("/analytics/weekly", response_model=List[WeeklyStats])
+async def get_weekly_analytics(current_user: dict = Depends(get_current_user)):
+    from datetime import timedelta
+    import calendar
     
-    if current_user["role"] == UserRole.PROJECT_MANAGER and project["manager_id"] != current_user["id"]:
-        raise HTTPException(status_code=403, detail="Not authorized to view this project's team")
+    # Get last 12 weeks of data
+    weeks_data = []
+    current_date = datetime.utcnow()
     
-    # Get team members
-    team_members = await db.users.find(
-        {"id": {"$in": project["team_members"]}},
-        {"password": 0}
-    ).to_list(1000)
+    for i in range(12):
+        week_start = current_date - timedelta(weeks=i, days=current_date.weekday())
+        week_start = week_start.replace(hour=0, minute=0, second=0, microsecond=0)
+        week_end = week_start + timedelta(days=6, hours=23, minutes=59, seconds=59)
+        
+        # Build query based on user role
+        task_query = {"created_at": {"$gte": week_start, "$lte": week_end}}
+        project_query = {"created_at": {"$gte": week_start, "$lte": week_end}}
+        completed_task_query = {
+            "updated_at": {"$gte": week_start, "$lte": week_end},
+            "status": "completed"
+        }
+        
+        if current_user["role"] == UserRole.PROJECT_MANAGER:
+            # Get projects managed by this user
+            user_projects = await db.projects.find({"manager_id": current_user["id"]}).to_list(1000)
+            project_ids = [p["id"] for p in user_projects]
+            
+            task_query["project_id"] = {"$in": project_ids}
+            completed_task_query["project_id"] = {"$in": project_ids}
+            project_query["manager_id"] = current_user["id"]
+            
+        elif current_user["role"] == UserRole.TEAM_MEMBER:
+            task_query["assigned_to"] = current_user["id"]
+            completed_task_query["assigned_to"] = current_user["id"]
+            project_query = {}  # Team members don't create projects
+        
+        # Get counts
+        tasks_created = await db.tasks.count_documents(task_query)
+        tasks_completed = await db.tasks.count_documents(completed_task_query)
+        projects_created = await db.projects.count_documents(project_query) if project_query else 0
+        
+        weeks_data.append(WeeklyStats(
+            week_start=week_start,
+            week_end=week_end,
+            tasks_created=tasks_created,
+            tasks_completed=tasks_completed,
+            projects_created=projects_created
+        ))
     
-    return [UserResponse(**member) for member in team_members]
+    return list(reversed(weeks_data))  # Return chronological order
 
-@api_router.get("/users/team-members", response_model=List[UserResponse])
-async def get_team_members(current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.PROJECT_MANAGER]))):
-    users = await db.users.find({"role": "team_member"}, {"password": 0}).to_list(1000)
-    return [UserResponse(**user) for user in users]
+@api_router.get("/analytics/monthly", response_model=List[MonthlyStats])
+async def get_monthly_analytics(current_user: dict = Depends(get_current_user)):
+    from datetime import timedelta
+    import calendar
+    
+    # Get last 12 months of data
+    months_data = []
+    current_date = datetime.utcnow()
+    
+    for i in range(12):
+        # Calculate month/year
+        month = current_date.month - i
+        year = current_date.year
+        if month <= 0:
+            month += 12
+            year -= 1
+        
+        # Get month boundaries
+        month_start = datetime(year, month, 1)
+        if month == 12:
+            month_end = datetime(year + 1, 1, 1) - timedelta(microseconds=1)
+        else:
+            month_end = datetime(year, month + 1, 1) - timedelta(microseconds=1)
+        
+        # Build queries based on user role
+        task_query = {"created_at": {"$gte": month_start, "$lte": month_end}}
+        project_query = {"created_at": {"$gte": month_start, "$lte": month_end}}
+        completed_task_query = {
+            "updated_at": {"$gte": month_start, "$lte": month_end},
+            "status": "completed"
+        }
+        
+        if current_user["role"] == UserRole.PROJECT_MANAGER:
+            user_projects = await db.projects.find({"manager_id": current_user["id"]}).to_list(1000)
+            project_ids = [p["id"] for p in user_projects]
+            
+            task_query["project_id"] = {"$in": project_ids}
+            completed_task_query["project_id"] = {"$in": project_ids}
+            project_query["manager_id"] = current_user["id"]
+            
+        elif current_user["role"] == UserRole.TEAM_MEMBER:
+            task_query["assigned_to"] = current_user["id"]
+            completed_task_query["assigned_to"] = current_user["id"]
+            project_query = {}
+        
+        # Get counts
+        tasks_created = await db.tasks.count_documents(task_query)
+        tasks_completed = await db.tasks.count_documents(completed_task_query)
+        projects_created = await db.projects.count_documents(project_query) if project_query else 0
+        
+        # Calculate productivity score
+        productivity_score = (tasks_completed / max(tasks_created, 1)) * 100 if tasks_created > 0 else 0
+        
+        months_data.append(MonthlyStats(
+            month=month,
+            year=year,
+            tasks_created=tasks_created,
+            tasks_completed=tasks_completed,
+            projects_created=projects_created,
+            productivity_score=round(productivity_score, 1)
+        ))
+    
+    return list(reversed(months_data))  # Return chronological order
+
+@api_router.get("/users/project-managers", response_model=List[UserResponse])
+async def get_project_managers(current_user: dict = Depends(require_role([UserRole.ADMIN]))):
+    managers = await db.users.find({"role": "project_manager"}, {"password": 0}).to_list(1000)
+    return [UserResponse(**manager) for manager in managers]
 
 # Task Management Routes
 @api_router.post("/tasks", response_model=Task)
