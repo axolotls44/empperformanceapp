@@ -503,7 +503,7 @@ frontend:
     file: "/app/frontend/src/App.js, /app/frontend/src/App.css"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
         - working: "NA"
           agent: "main"
