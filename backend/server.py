@@ -1,15 +1,18 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, status
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
 from pathlib import Path
-from pydantic import BaseModel, Field
-from typing import List
+from pydantic import BaseModel, Field, EmailStr
+from typing import List, Optional, Dict, Any
 import uuid
-from datetime import datetime
-
+from datetime import datetime, timedelta
+from passlib.context import CryptContext
+import jwt
+from enum import Enum
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -25,32 +28,401 @@ app = FastAPI()
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
+# JWT Configuration
+SECRET_KEY = os.environ.get('JWT_SECRET_KEY', 'your-secret-key-change-this-in-production')
+ALGORITHM = "HS256"
+ACCESS_TOKEN_EXPIRE_MINUTES = 1440  # 24 hours
 
-# Define Models
-class StatusCheck(BaseModel):
+# Password hashing
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+security = HTTPBearer()
+
+# Enums
+class UserRole(str, Enum):
+    ADMIN = "admin"
+    PROJECT_MANAGER = "project_manager"
+    TEAM_MEMBER = "team_member"
+
+class TaskStatus(str, Enum):
+    TODO = "to_do"
+    IN_PROGRESS = "in_progress" 
+    COMPLETED = "completed" 
+    BLOCKED = "blocked"
+
+class TaskPriority(str, Enum):
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+    URGENT = "urgent"
+
+# Models
+class UserCreate(BaseModel):
+    username: str
+    email: EmailStr
+    password: str
+    role: UserRole
+    full_name: str
+
+class UserLogin(BaseModel):
+    username: str
+    password: str
+
+class User(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=datetime.utcnow)
+    username: str
+    email: EmailStr
+    role: UserRole
+    full_name: str
+    is_active: bool = True
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
+class UserResponse(BaseModel):
+    id: str
+    username: str
+    email: EmailStr
+    role: UserRole
+    full_name: str
+    is_active: bool
+    created_at: datetime
 
-# Add your routes to the router instead of directly to app
-@api_router.get("/")
-async def root():
-    return {"message": "Hello World"}
+class Token(BaseModel):
+    access_token: str
+    token_type: str
+    user: UserResponse
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.dict()
-    status_obj = StatusCheck(**status_dict)
-    _ = await db.status_checks.insert_one(status_obj.dict())
-    return status_obj
+class ProjectCreate(BaseModel):
+    name: str
+    description: str
+    deadline: Optional[datetime] = None
+    manager_id: str
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    status_checks = await db.status_checks.find().to_list(1000)
-    return [StatusCheck(**status_check) for status_check in status_checks]
+class Project(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    name: str
+    description: str
+    deadline: Optional[datetime] = None
+    manager_id: str
+    team_members: List[str] = Field(default_factory=list)
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
+
+class TaskCreate(BaseModel):
+    title: str
+    description: str
+    project_id: str
+    assigned_to: str
+    priority: TaskPriority = TaskPriority.MEDIUM
+    due_date: Optional[datetime] = None
+
+class Task(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    title: str
+    description: str
+    project_id: str
+    assigned_to: str
+    assigned_by: str
+    status: TaskStatus = TaskStatus.TODO
+    priority: TaskPriority = TaskPriority.MEDIUM
+    due_date: Optional[datetime] = None
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
+
+class TaskUpdate(BaseModel):
+    status: Optional[TaskStatus] = None
+    description: Optional[str] = None
+    priority: Optional[TaskPriority] = None
+    due_date: Optional[datetime] = None
+
+# Helper Functions
+def hash_password(password: str) -> str:
+    return pwd_context.hash(password)
+
+def verify_password(plain_password: str, hashed_password: str) -> bool:
+    return pwd_context.verify(plain_password, hashed_password)
+
+def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
+    to_encode = data.copy()
+    if expires_delta:
+        expire = datetime.utcnow() + expires_delta
+    else:
+        expire = datetime.utcnow() + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+    to_encode.update({"exp": expire})
+    encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+    return encoded_jwt
+
+async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)) -> Dict[str, Any]:
+    try:
+        token = credentials.credentials
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        user_id: str = payload.get("sub")
+        if user_id is None:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Could not validate credentials",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+    except jwt.PyJWTError:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Could not validate credentials",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    
+    user = await db.users.find_one({"id": user_id})
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="User not found",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return user
+
+def require_role(required_roles: List[UserRole]):
+    def role_checker(current_user: dict = Depends(get_current_user)):
+        if current_user["role"] not in required_roles:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Insufficient permissions"
+            )
+        return current_user
+    return role_checker
+
+# Authentication Routes
+@api_router.post("/auth/register", response_model=UserResponse)
+async def register(user_data: UserCreate):
+    # Check if user exists
+    existing_user = await db.users.find_one({"$or": [{"username": user_data.username}, {"email": user_data.email}]})
+    if existing_user:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Username or email already registered"
+        )
+    
+    # Hash password and create user
+    hashed_password = hash_password(user_data.password)
+    user = User(
+        username=user_data.username,
+        email=user_data.email,
+        role=user_data.role,
+        full_name=user_data.full_name
+    )
+    
+    user_dict = user.dict()
+    user_dict["password"] = hashed_password
+    
+    await db.users.insert_one(user_dict)
+    return UserResponse(**user.dict())
+
+@api_router.post("/auth/login", response_model=Token)
+async def login(user_credentials: UserLogin):
+    user = await db.users.find_one({"username": user_credentials.username})
+    if not user or not verify_password(user_credentials.password, user["password"]):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Incorrect username or password",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    
+    access_token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+    access_token = create_access_token(
+        data={"sub": user["id"]}, expires_delta=access_token_expires
+    )
+    
+    user_response = UserResponse(**{k: v for k, v in user.items() if k != "password"})
+    
+    return Token(
+        access_token=access_token,
+        token_type="bearer",
+        user=user_response
+    )
+
+# User Management Routes
+@api_router.get("/users", response_model=List[UserResponse])
+async def get_users(current_user: dict = Depends(require_role([UserRole.ADMIN]))):
+    users = await db.users.find({}, {"password": 0}).to_list(1000)
+    return [UserResponse(**user) for user in users]
+
+@api_router.get("/users/me", response_model=UserResponse)
+async def get_current_user_profile(current_user: dict = Depends(get_current_user)):
+    return UserResponse(**{k: v for k, v in current_user.items() if k != "password"})
+
+# Project Management Routes
+@api_router.post("/projects", response_model=Project)
+async def create_project(
+    project_data: ProjectCreate,
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    # Verify manager exists and has correct role
+    manager = await db.users.find_one({"id": project_data.manager_id})
+    if not manager or manager["role"] not in [UserRole.PROJECT_MANAGER, UserRole.ADMIN]:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid project manager"
+        )
+    
+    project = Project(**project_data.dict())
+    await db.projects.insert_one(project.dict())
+    return project
+
+@api_router.get("/projects", response_model=List[Project])
+async def get_projects(current_user: dict = Depends(get_current_user)):
+    if current_user["role"] == UserRole.ADMIN:
+        projects = await db.projects.find().to_list(1000)
+    elif current_user["role"] == UserRole.PROJECT_MANAGER:
+        projects = await db.projects.find({"manager_id": current_user["id"]}).to_list(1000)
+    else:  # Team member
+        projects = await db.projects.find({"team_members": current_user["id"]}).to_list(1000)
+    
+    return [Project(**project) for project in projects]
+
+@api_router.put("/projects/{project_id}/team-members")
+async def add_team_member(
+    project_id: str,
+    user_id: str,
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.PROJECT_MANAGER]))
+):
+    # Verify project exists and user has permission
+    project = await db.projects.find_one({"id": project_id})
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+    
+    if current_user["role"] == UserRole.PROJECT_MANAGER and project["manager_id"] != current_user["id"]:
+        raise HTTPException(status_code=403, detail="Not authorized to modify this project")
+    
+    # Verify user exists and is team member
+    user = await db.users.find_one({"id": user_id})
+    if not user or user["role"] != UserRole.TEAM_MEMBER:
+        raise HTTPException(status_code=400, detail="Invalid team member")
+    
+    # Add team member if not already added
+    if user_id not in project["team_members"]:
+        await db.projects.update_one(
+            {"id": project_id},
+            {"$push": {"team_members": user_id}, "$set": {"updated_at": datetime.utcnow()}}
+        )
+    
+    return {"message": "Team member added successfully"}
+
+# Task Management Routes
+@api_router.post("/tasks", response_model=Task)
+async def create_task(
+    task_data: TaskCreate,
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.PROJECT_MANAGER]))
+):
+    # Verify project exists and user has permission
+    project = await db.projects.find_one({"id": task_data.project_id})
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+    
+    if current_user["role"] == UserRole.PROJECT_MANAGER and project["manager_id"] != current_user["id"]:
+        raise HTTPException(status_code=403, detail="Not authorized to create tasks for this project")
+    
+    # Verify assigned user exists and is team member of the project
+    assigned_user = await db.users.find_one({"id": task_data.assigned_to})
+    if not assigned_user:
+        raise HTTPException(status_code=400, detail="Assigned user not found")
+    
+    if task_data.assigned_to not in project["team_members"] and assigned_user["role"] != UserRole.PROJECT_MANAGER:
+        raise HTTPException(status_code=400, detail="User is not a team member of this project")
+    
+    task = Task(**task_data.dict(), assigned_by=current_user["id"])
+    await db.tasks.insert_one(task.dict())
+    return task
+
+@api_router.get("/tasks", response_model=List[Task])
+async def get_tasks(current_user: dict = Depends(get_current_user)):
+    if current_user["role"] == UserRole.ADMIN:
+        tasks = await db.tasks.find().to_list(1000)
+    elif current_user["role"] == UserRole.PROJECT_MANAGER:
+        # Get tasks from projects managed by this user
+        projects = await db.projects.find({"manager_id": current_user["id"]}).to_list(1000)
+        project_ids = [p["id"] for p in projects]
+        tasks = await db.tasks.find({"project_id": {"$in": project_ids}}).to_list(1000)
+    else:  # Team member
+        tasks = await db.tasks.find({"assigned_to": current_user["id"]}).to_list(1000)
+    
+    return [Task(**task) for task in tasks]
+
+@api_router.put("/tasks/{task_id}", response_model=Task)
+async def update_task(
+    task_id: str,
+    task_update: TaskUpdate,
+    current_user: dict = Depends(get_current_user)
+):
+    task = await db.tasks.find_one({"id": task_id})
+    if not task:
+        raise HTTPException(status_code=404, detail="Task not found")
+    
+    # Check permissions
+    if current_user["role"] == UserRole.TEAM_MEMBER:
+        if task["assigned_to"] != current_user["id"]:
+            raise HTTPException(status_code=403, detail="Can only update your own tasks")
+        # Team members can only update status and add comments
+        allowed_updates = {"status": task_update.status} if task_update.status else {}
+    else:
+        # Admins and project managers can update everything
+        allowed_updates = {k: v for k, v in task_update.dict().items() if v is not None}
+    
+    if allowed_updates:
+        allowed_updates["updated_at"] = datetime.utcnow()
+        await db.tasks.update_one({"id": task_id}, {"$set": allowed_updates})
+        
+        updated_task = await db.tasks.find_one({"id": task_id})
+        return Task(**updated_task)
+    
+    return Task(**task)
+
+# Dashboard/Analytics Routes
+@api_router.get("/dashboard/stats")
+async def get_dashboard_stats(current_user: dict = Depends(get_current_user)):
+    stats = {}
+    
+    if current_user["role"] == UserRole.ADMIN:
+        # Admin sees everything
+        stats["total_users"] = await db.users.count_documents({})
+        stats["total_projects"] = await db.projects.count_documents({})
+        stats["total_tasks"] = await db.tasks.count_documents({})
+        stats["completed_tasks"] = await db.tasks.count_documents({"status": TaskStatus.COMPLETED})
+        stats["overdue_tasks"] = await db.tasks.count_documents({
+            "due_date": {"$lt": datetime.utcnow()},
+            "status": {"$ne": TaskStatus.COMPLETED}
+        })
+        
+    elif current_user["role"] == UserRole.PROJECT_MANAGER:
+        # Project manager sees their projects
+        projects = await db.projects.find({"manager_id": current_user["id"]}).to_list(1000)
+        project_ids = [p["id"] for p in projects]
+        
+        stats["managed_projects"] = len(projects)
+        stats["total_tasks"] = await db.tasks.count_documents({"project_id": {"$in": project_ids}})
+        stats["completed_tasks"] = await db.tasks.count_documents({
+            "project_id": {"$in": project_ids},
+            "status": TaskStatus.COMPLETED
+        })
+        stats["overdue_tasks"] = await db.tasks.count_documents({
+            "project_id": {"$in": project_ids},
+            "due_date": {"$lt": datetime.utcnow()},
+            "status": {"$ne": TaskStatus.COMPLETED}
+        })
+        
+    else:  # Team member
+        stats["assigned_tasks"] = await db.tasks.count_documents({"assigned_to": current_user["id"]})
+        stats["completed_tasks"] = await db.tasks.count_documents({
+            "assigned_to": current_user["id"],
+            "status": TaskStatus.COMPLETED
+        })
+        stats["pending_tasks"] = await db.tasks.count_documents({
+            "assigned_to": current_user["id"],
+            "status": {"$in": [TaskStatus.TODO, TaskStatus.IN_PROGRESS]}
+        })
+        stats["overdue_tasks"] = await db.tasks.count_documents({
+            "assigned_to": current_user["id"],
+            "due_date": {"$lt": datetime.utcnow()},
+            "status": {"$ne": TaskStatus.COMPLETED}
+        })
+    
+    return stats
 
 # Include the router in the main app
 app.include_router(api_router)
