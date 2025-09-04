@@ -95,7 +95,7 @@ class ProjectCreate(BaseModel):
     name: str
     description: str
     deadline: Optional[datetime] = None
-    manager_id: str
+    manager_id: Optional[str] = None
 
 class Project(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
