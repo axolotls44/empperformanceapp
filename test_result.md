@@ -562,8 +562,6 @@ metadata:
 
 test_plan:
   current_focus:
-    - "Enhanced User Profile Management"
-    - "WhatsApp & Email Notification System"
     - "Advanced Reminder Interface"
   stuck_tasks: []
   test_all: false
