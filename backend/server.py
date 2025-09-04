@@ -66,6 +66,7 @@ class UserCreate(BaseModel):
     password: str
     role: UserRole
     full_name: str
+    phone_number: Optional[str] = None
 
 class UserLogin(BaseModel):
     username: str
@@ -77,6 +78,7 @@ class User(BaseModel):
     email: EmailStr
     role: UserRole
     full_name: str
+    phone_number: Optional[str] = None
     is_active: bool = True
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
@@ -87,6 +89,7 @@ class UserResponse(BaseModel):
     email: EmailStr
     role: UserRole
     full_name: str
+    phone_number: Optional[str] = None
     is_active: bool
     created_at: datetime
 
