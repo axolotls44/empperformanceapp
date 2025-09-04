@@ -309,6 +309,31 @@ async def add_team_member(
     
     return {"message": "Team member added successfully"}
 
+@api_router.get("/projects/{project_id}/team-members", response_model=List[UserResponse])
+async def get_project_team_members(
+    project_id: str,
+    current_user: dict = Depends(require_role([UserRole.PROJECT_MANAGER, UserRole.ADMIN]))
+):
+    project = await db.projects.find_one({"id": project_id})
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+    
+    if current_user["role"] == UserRole.PROJECT_MANAGER and project["manager_id"] != current_user["id"]:
+        raise HTTPException(status_code=403, detail="Not authorized to view this project's team")
+    
+    # Get team members
+    team_members = await db.users.find(
+        {"id": {"$in": project["team_members"]}},
+        {"password": 0}
+    ).to_list(1000)
+    
+    return [UserResponse(**member) for member in team_members]
+
+@api_router.get("/users/team-members", response_model=List[UserResponse])
+async def get_team_members(current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.PROJECT_MANAGER]))):
+    users = await db.users.find({"role": "team_member"}, {"password": 0}).to_list(1000)
+    return [UserResponse(**user) for user in users]
+
 # Task Management Routes
 @api_router.post("/tasks", response_model=Task)
 async def create_task(
