@@ -340,14 +340,20 @@ backend:
   - task: "Enhanced User Profile Management"
     implemented: true
     working: "NA"
-    file: "/app/frontend/src/App.js"
-    stuck_count: 0
-    priority: "medium"
+    file: "/app/frontend/src/App.js, /app/backend/server.py"
+    stuck_count: 1
+    priority: "high"
     needs_retesting: true
     status_history:
         - working: "NA"
           agent: "main"
-          comment: "Updated user management to include phone numbers for WhatsApp notifications. Enhanced user profiles with contact information display."
+          comment: "Complete user management UI for admins: create/edit/delete users with role assignment, password management, and user profile editing."
+        - working: false
+          agent: "user"
+          comment: "User reported 'update not works' - profile update functionality failing"
+        - working: "NA"
+          agent: "main"
+          comment: "FIXED: Root cause identified - missing PUT /users/me endpoint for self-profile updates. Frontend was calling admin-only /users/{user_id} endpoint. Added new /users/me endpoint and updated frontend to use it."
 
   - task: "Advanced Reminder Interface"
     implemented: true
