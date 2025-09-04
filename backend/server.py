@@ -295,7 +295,10 @@ async def create_project(
 ):
     # For project managers, they become the manager of projects they create
     if current_user["role"] == UserRole.PROJECT_MANAGER:
-        project_data.manager_id = current_user["id"]
+        # Override the manager_id with current user's id
+        project_dict = project_data.dict()
+        project_dict["manager_id"] = current_user["id"]
+        project = Project(**project_dict)
     else:
         # Admin can specify any manager
         # Verify manager exists and has correct role
@@ -305,8 +308,8 @@ async def create_project(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Invalid project manager"
             )
+        project = Project(**project_data.dict())
     
-    project = Project(**project_data.dict())
     await db.projects.insert_one(project.dict())
     return project
 
