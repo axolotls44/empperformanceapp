@@ -554,3 +554,5 @@ test_plan:
 agent_communication:
     - agent: "main"
       message: "Completed comprehensive notification system with WhatsApp and email capabilities using Emergent LLM key. Enhanced user management with phone numbers, advanced reminder interface with notification options, and rich notification content including task details. Ready for comprehensive notification testing."
+    - agent: "main" 
+      message: "PROFILE UPDATE BUG FIX: Identified and fixed the 'update not works' issue. Root cause was missing PUT /users/me endpoint - frontend was trying to call admin-only /users/{user_id} endpoint. Added new self-profile update endpoint and updated frontend accordingly. Ready for backend testing of profile update functionality."
