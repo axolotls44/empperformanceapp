@@ -435,6 +435,94 @@ async def assign_project_manager(
     
     return {"message": "Project manager assigned successfully"}
 
+# User Management Routes (Enhanced)
+@api_router.post("/users", response_model=UserResponse)
+async def create_user(
+    user_data: UserCreate,
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    # Check if user exists
+    existing_user = await db.users.find_one({"$or": [{"username": user_data.username}, {"email": user_data.email}]})
+    if existing_user:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Username or email already registered"
+        )
+    
+    # Hash password and create user
+    hashed_password = hash_password(user_data.password)
+    user = User(
+        username=user_data.username,
+        email=user_data.email,
+        role=user_data.role,
+        full_name=user_data.full_name
+    )
+    
+    user_dict = user.dict()
+    user_dict["password"] = hashed_password
+    
+    await db.users.insert_one(user_dict)
+    return UserResponse(**user.dict())
+
+@api_router.put("/users/{user_id}", response_model=UserResponse)
+async def update_user(
+    user_id: str,
+    user_update: UserCreate,
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    user = await db.users.find_one({"id": user_id})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    # Prepare update data
+    update_data = {
+        "username": user_update.username,
+        "email": user_update.email,
+        "role": user_update.role,
+        "full_name": user_update.full_name,
+        "updated_at": datetime.utcnow()
+    }
+    
+    # Update password if provided
+    if user_update.password:
+        update_data["password"] = hash_password(user_update.password)
+    
+    await db.users.update_one({"id": user_id}, {"$set": update_data})
+    
+    updated_user = await db.users.find_one({"id": user_id})
+    return UserResponse(**{k: v for k, v in updated_user.items() if k != "password"})
+
+@api_router.delete("/users/{user_id}")
+async def delete_user(
+    user_id: str,
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    if user_id == current_user["id"]:
+        raise HTTPException(status_code=400, detail="Cannot delete your own account")
+    
+    user = await db.users.find_one({"id": user_id})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    # Remove user from all projects
+    await db.projects.update_many(
+        {"team_members": user_id},
+        {"$pull": {"team_members": user_id}}
+    )
+    
+    # Delete all tasks assigned to this user
+    await db.tasks.delete_many({"assigned_to": user_id})
+    
+    # Delete the user
+    await db.users.delete_one({"id": user_id})
+    
+    return {"message": "User deleted successfully"}
+
+@api_router.get("/users/team-members", response_model=List[UserResponse])
+async def get_team_members(current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.PROJECT_MANAGER]))):
+    users = await db.users.find({"role": "team_member"}, {"password": 0}).to_list(1000)
+    return [UserResponse(**user) for user in users]
+
 @api_router.put("/projects/{project_id}/team-members")
 async def manage_team_members(
     project_id: str,
