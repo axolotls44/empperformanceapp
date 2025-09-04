@@ -369,6 +369,12 @@ backend:
         - working: true
           agent: "main"
           comment: "FIXED PHONE UPDATE ISSUE: Root cause was missing 'role' field in frontend request. UserCreate model requires role field but frontend was omitting it. Added role: user.role to updateData. Backend testing confirms phone number updates now work perfectly with all formats."
+        - working: false
+          agent: "user"
+          comment: "User reported React error: 'Objects are not valid as a React child (found: object with keys {type, loc, msg, input, url})' - Validation error object being rendered directly"
+        - working: "NA"
+          agent: "main"
+          comment: "FIXING REACT ERROR: Created UserUpdate model with optional password field for profile updates. Fixed error handling to properly extract validation error messages instead of rendering error objects directly."
         - working: true
           agent: "testing"
           comment: "COMPREHENSIVE TESTING COMPLETED: PUT /users/me endpoint working perfectly. ✅ Authentication required (403 without token) ✅ GET /users/me retrieves current user profile ✅ PUT /users/me updates username, email, full_name, phone_number successfully ✅ Password updates work and are properly hashed ✅ Duplicate username/email validation prevents conflicts ✅ Role preservation (users cannot escalate their own roles) ✅ All profile update functionality working as expected. The fix successfully resolved the 'update not works' issue."
