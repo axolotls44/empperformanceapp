@@ -911,9 +911,11 @@ const TaskCreateModal = ({ isOpen, onClose, onTaskCreated, projects, teamMembers
   );
 };
 
-// Reminder Modal
+// Enhanced Reminder Modal with Notification Options
 const ReminderModal = ({ isOpen, onClose, task }) => {
   const [message, setMessage] = useState('');
+  const [sendEmail, setSendEmail] = useState(true);
+  const [sendWhatsApp, setSendWhatsApp] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -923,10 +925,16 @@ const ReminderModal = ({ isOpen, onClose, task }) => {
     setError('');
 
     try {
-      await axios.post(`${API}/tasks/${task.id}/reminders`, { message });
+      await axios.post(`${API}/tasks/${task.id}/reminders`, { 
+        message,
+        send_email: sendEmail,
+        send_whatsapp: sendWhatsApp
+      });
       onClose();
       setMessage('');
-      alert('Reminder sent successfully!');
+      setSendEmail(true);
+      setSendWhatsApp(false);
+      alert('Reminder sent successfully! 📧📱');
     } catch (error) {
       setError(error.response?.data?.detail || 'Failed to send reminder');
     } finally {
@@ -953,7 +961,7 @@ const ReminderModal = ({ isOpen, onClose, task }) => {
           <p className="text-sm text-gray-600">{task.description}</p>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-6">
           <div>
             <label className="block text-sm font-semibold text-gray-700 mb-2">
               Reminder Message
@@ -966,6 +974,42 @@ const ReminderModal = ({ isOpen, onClose, task }) => {
               rows="4"
               placeholder="Please complete this task by the due date..."
             />
+          </div>
+
+          <div className="space-y-4">
+            <h4 className="text-sm font-semibold text-gray-700">Notification Options:</h4>
+            
+            <div className="flex items-center space-x-3">
+              <input
+                type="checkbox"
+                id="sendEmail"
+                checked={sendEmail}
+                onChange={(e) => setSendEmail(e.target.checked)}
+                className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500"
+              />
+              <label htmlFor="sendEmail" className="flex items-center text-sm text-gray-700">
+                <span className="mr-2">📧</span>
+                Send Email Notification
+              </label>
+            </div>
+
+            <div className="flex items-center space-x-3">
+              <input
+                type="checkbox"
+                id="sendWhatsApp"
+                checked={sendWhatsApp}
+                onChange={(e) => setSendWhatsApp(e.target.checked)}
+                className="w-4 h-4 text-green-600 bg-gray-100 border-gray-300 rounded focus:ring-green-500"
+              />
+              <label htmlFor="sendWhatsApp" className="flex items-center text-sm text-gray-700">
+                <span className="mr-2">📱</span>
+                Send WhatsApp Notification
+              </label>
+            </div>
+
+            <div className="text-xs text-gray-500 bg-gray-50 p-3 rounded-lg">
+              💡 Tip: WhatsApp notifications require the user to have a phone number in their profile
+            </div>
           </div>
 
           {error && (
@@ -984,7 +1028,7 @@ const ReminderModal = ({ isOpen, onClose, task }) => {
             </button>
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || (!sendEmail && !sendWhatsApp)}
               className="px-4 py-2 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-xl hover:from-blue-700 hover:to-purple-700 disabled:opacity-50 font-medium transition duration-200"
             >
               {loading ? 'Sending...' : 'Send Reminder'}
