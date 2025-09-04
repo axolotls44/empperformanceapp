@@ -294,6 +294,45 @@ async def get_users(current_user: dict = Depends(require_role([UserRole.ADMIN]))
 async def get_current_user_profile(current_user: dict = Depends(get_current_user)):
     return UserResponse(**{k: v for k, v in current_user.items() if k != "password"})
 
+@api_router.put("/users/me", response_model=UserResponse)
+async def update_current_user_profile(
+    profile_update: UserCreate,
+    current_user: dict = Depends(get_current_user)
+):
+    """Allow users to update their own profile"""
+    # Check if username or email already exists (excluding current user)
+    existing_user = await db.users.find_one({
+        "$and": [
+            {"id": {"$ne": current_user["id"]}},
+            {"$or": [{"username": profile_update.username}, {"email": profile_update.email}]}
+        ]
+    })
+    if existing_user:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Username or email already taken by another user"
+        )
+    
+    # Prepare update data
+    update_data = {
+        "username": profile_update.username,
+        "email": profile_update.email,
+        "full_name": profile_update.full_name,
+        "phone_number": profile_update.phone_number,
+        "updated_at": datetime.utcnow()
+    }
+    
+    # Update password if provided
+    if profile_update.password:
+        update_data["password"] = hash_password(profile_update.password)
+    
+    # Update user in database
+    await db.users.update_one({"id": current_user["id"]}, {"$set": update_data})
+    
+    # Return updated user data
+    updated_user = await db.users.find_one({"id": current_user["id"]})
+    return UserResponse(**{k: v for k, v in updated_user.items() if k != "password"})
+
 # Project Management Routes
 @api_router.post("/projects", response_model=Project)
 async def create_project(
