@@ -1195,7 +1195,8 @@ const ProfileView = ({ user, onProfileUpdate }) => {
         username: profileData.username,
         email: profileData.email,
         full_name: profileData.full_name,
-        phone_number: profileData.phone_number
+        phone_number: profileData.phone_number,
+        role: user.role  // Include user's current role
       };
 
       // Only include password if provided
