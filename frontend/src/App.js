@@ -1203,7 +1203,7 @@ const ProfileView = ({ user, onProfileUpdate }) => {
         updateData.password = profileData.new_password;
       }
 
-      await axios.put(`${API}/users/${user.id}`, updateData);
+      await axios.put(`${API}/users/me`, updateData);
       
       // Update local user data
       const updatedUser = { ...user, ...updateData };
