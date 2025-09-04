@@ -391,11 +391,15 @@ async def update_project(
 @api_router.delete("/projects/{project_id}")
 async def delete_project(
     project_id: str,
-    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.PROJECT_MANAGER]))
 ):
     project = await db.projects.find_one({"id": project_id})
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
+    
+    # Project managers can only delete their own projects
+    if current_user["role"] == UserRole.PROJECT_MANAGER and project["manager_id"] != current_user["id"]:
+        raise HTTPException(status_code=403, detail="Not authorized to delete this project")
     
     # Delete all tasks associated with the project
     await db.tasks.delete_many({"project_id": project_id})
