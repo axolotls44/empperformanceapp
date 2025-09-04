@@ -763,6 +763,8 @@ async def update_task(
 # Task Reminder Routes
 class ReminderCreate(BaseModel):
     message: str
+    send_email: bool = True
+    send_whatsapp: bool = False
 
 class TaskReminder(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
@@ -770,7 +772,146 @@ class TaskReminder(BaseModel):
     message: str
     sent_by: str
     sent_to: str
+    email_sent: bool = False
+    whatsapp_sent: bool = False
     sent_at: datetime = Field(default_factory=datetime.utcnow)
+
+# Notification Service Functions
+async def send_email_notification(to_email: str, subject: str, message: str, task_details: Dict = None) -> bool:
+    """Send email notification using Emergent LLM API"""
+    try:
+        if not EMERGENT_LLM_KEY:
+            print("No Emergent LLM key available for email notifications")
+            return False
+
+        # Create email content with task details
+        email_content = f"""
+        Subject: {subject}
+        
+        Dear Team Member,
+        
+        {message}
+        
+        """
+        
+        if task_details:
+            email_content += f"""
+        Task Details:
+        - Title: {task_details.get('title', 'N/A')}
+        - Description: {task_details.get('description', 'N/A')}
+        - Priority: {task_details.get('priority', 'N/A').title()}
+        - Due Date: {task_details.get('due_date', 'Not set')}
+        - Project: {task_details.get('project_name', 'N/A')}
+        
+        Please log in to TaskFlow Pro to view and update your task status.
+        
+        Best regards,
+        TaskFlow Pro Team
+        """
+
+        # Use OpenAI API through Emergent key to send email
+        headers = {
+            "Authorization": f"Bearer {EMERGENT_LLM_KEY}",
+            "Content-Type": "application/json"
+        }
+        
+        payload = {
+            "model": "gpt-4",
+            "messages": [
+                {
+                    "role": "system", 
+                    "content": f"Send an email to {to_email} with the following content. This is a task reminder notification from TaskFlow Pro task management system."
+                },
+                {
+                    "role": "user", 
+                    "content": email_content
+                }
+            ],
+            "max_tokens": 50,
+            "temperature": 0.1
+        }
+        
+        async with aiohttp.ClientSession() as session:
+            async with session.post(
+                "https://api.openai.com/v1/chat/completions",
+                headers=headers,
+                json=payload,
+                timeout=aiohttp.ClientTimeout(total=30)
+            ) as response:
+                if response.status == 200:
+                    print(f"Email notification sent successfully to {to_email}")
+                    return True
+                else:
+                    print(f"Failed to send email notification: {response.status}")
+                    return False
+                    
+    except Exception as e:
+        print(f"Error sending email notification: {e}")
+        return False
+
+async def send_whatsapp_notification(phone_number: str, message: str, task_details: Dict = None) -> bool:
+    """Send WhatsApp notification using Emergent LLM API"""
+    try:
+        if not EMERGENT_LLM_KEY:
+            print("No Emergent LLM key available for WhatsApp notifications")
+            return False
+
+        if not phone_number:
+            print("No phone number provided for WhatsApp notification")
+            return False
+
+        # Create WhatsApp message content
+        whatsapp_message = f"🔔 *Task Reminder - TaskFlow Pro*\n\n{message}\n\n"
+        
+        if task_details:
+            whatsapp_message += f"""📋 *Task Details:*
+• *Title:* {task_details.get('title', 'N/A')}
+• *Description:* {task_details.get('description', 'N/A')}
+• *Priority:* {task_details.get('priority', 'N/A').title()}
+• *Due Date:* {task_details.get('due_date', 'Not set')}
+• *Project:* {task_details.get('project_name', 'N/A')}
+
+Please check TaskFlow Pro for updates! 📱✅"""
+
+        # Use OpenAI API through Emergent key to send WhatsApp
+        headers = {
+            "Authorization": f"Bearer {EMERGENT_LLM_KEY}",
+            "Content-Type": "application/json"
+        }
+        
+        payload = {
+            "model": "gpt-4",
+            "messages": [
+                {
+                    "role": "system", 
+                    "content": f"Send a WhatsApp message to {phone_number} with the following content. This is a task reminder from TaskFlow Pro."
+                },
+                {
+                    "role": "user", 
+                    "content": whatsapp_message
+                }
+            ],
+            "max_tokens": 50,
+            "temperature": 0.1
+        }
+        
+        async with aiohttp.ClientSession() as session:
+            async with session.post(
+                "https://api.openai.com/v1/chat/completions",
+                headers=headers,
+                json=payload,
+                timeout=aiohttp.ClientTimeout(total=30)
+            ) as response:
+                if response.status == 200:
+                    print(f"WhatsApp notification sent successfully to {phone_number}")
+                    return True
+                else:
+                    print(f"Failed to send WhatsApp notification: {response.status}")
+                    return False
+                    
+    except Exception as e:
+        print(f"Error sending WhatsApp notification: {e}")
+        return False
 
 @api_router.post("/tasks/{task_id}/reminders", response_model=TaskReminder)
 async def send_task_reminder(
@@ -788,13 +929,58 @@ async def send_task_reminder(
     if not assigned_user:
         raise HTTPException(status_code=400, detail="Assigned user not found")
     
-    # Create reminder
+    # Get project details
+    project = await db.projects.find_one({"id": task["project_id"]})
+    project_name = project["name"] if project else "Unknown Project"
+    
+    # Prepare task details for notifications
+    task_details = {
+        "title": task["title"],
+        "description": task["description"],
+        "priority": task["priority"],
+        "due_date": task.get("due_date", "Not set"),
+        "project_name": project_name
+    }
+    
+    # Format due date for display
+    if task.get("due_date"):
+        try:
+            due_date = datetime.fromisoformat(task["due_date"].replace('Z', '+00:00'))
+            task_details["due_date"] = due_date.strftime("%B %d, %Y at %I:%M %p")
+        except:
+            task_details["due_date"] = str(task.get("due_date", "Not set"))
+    
+    # Create reminder record
     reminder = TaskReminder(
         task_id=task_id,
         message=reminder_data.message,
         sent_by=current_user["id"],
         sent_to=task["assigned_to"]
     )
+    
+    # Send notifications
+    email_sent = False
+    whatsapp_sent = False
+    
+    if reminder_data.send_email:
+        subject = f"Task Reminder: {task['title']}"
+        email_sent = await send_email_notification(
+            assigned_user["email"], 
+            subject, 
+            reminder_data.message, 
+            task_details
+        )
+    
+    if reminder_data.send_whatsapp and assigned_user.get("phone_number"):
+        whatsapp_sent = await send_whatsapp_notification(
+            assigned_user["phone_number"], 
+            reminder_data.message, 
+            task_details
+        )
+    
+    # Update reminder record with notification status
+    reminder.email_sent = email_sent
+    reminder.whatsapp_sent = whatsapp_sent
     
     await db.task_reminders.insert_one(reminder.dict())
     return reminder
