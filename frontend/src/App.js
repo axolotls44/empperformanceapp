@@ -1415,6 +1415,9 @@ const ProfileView = ({ user, onProfileUpdate }) => {
     </div>
   );
 };
+
+// Enhanced Dashboard Stats Component
+const DashboardStats = ({ stats, userRole, tasks }) => {
   const getStatsCards = () => {
     if (userRole === 'admin') {
       return [
