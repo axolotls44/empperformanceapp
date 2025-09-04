@@ -416,6 +416,7 @@ async def assign_project_manager(
     manager_id: str,
     current_user: dict = Depends(require_role([UserRole.ADMIN]))
 ):
+    # Only admins can reassign project managers
     # Verify project exists
     project = await db.projects.find_one({"id": project_id})
     if not project:
