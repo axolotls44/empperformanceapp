@@ -133,6 +133,263 @@ const Header = ({ user, onLogout }) => {
   );
 };
 
+// Task Creation Modal
+const TaskCreateModal = ({ isOpen, onClose, onTaskCreated, projects, teamMembers }) => {
+  const [taskData, setTaskData] = useState({
+    title: '',
+    description: '',
+    project_id: '',
+    assigned_to: '',
+    priority: 'medium',
+    due_date: ''
+  });
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setError('');
+
+    try {
+      const submitData = { ...taskData };
+      if (submitData.due_date) {
+        submitData.due_date = new Date(submitData.due_date).toISOString();
+      } else {
+        delete submitData.due_date;
+      }
+
+      await axios.post(`${API}/tasks`, submitData);
+      onTaskCreated();
+      onClose();
+      setTaskData({
+        title: '',
+        description: '',
+        project_id: '',
+        assigned_to: '',
+        priority: 'medium',
+        due_date: ''
+      });
+    } catch (error) {
+      setError(error.response?.data?.detail || 'Failed to create task');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
+      <div className="relative top-20 mx-auto p-5 border w-96 shadow-lg rounded-md bg-white max-w-2xl">
+        <div className="mt-3">
+          <div className="flex justify-between items-center mb-4">
+            <h3 className="text-lg font-medium text-gray-900">Create New Task</h3>
+            <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
+              <span className="sr-only">Close</span>
+              <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Title</label>
+              <input
+                type="text"
+                required
+                value={taskData.title}
+                onChange={(e) => setTaskData({...taskData, title: e.target.value})}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Description</label>
+              <textarea
+                required
+                value={taskData.description}
+                onChange={(e) => setTaskData({...taskData, description: e.target.value})}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                rows="3"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Project</label>
+              <select
+                required
+                value={taskData.project_id}
+                onChange={(e) => setTaskData({...taskData, project_id: e.target.value})}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              >
+                <option value="">Select Project</option>
+                {projects.map(project => (
+                  <option key={project.id} value={project.id}>{project.name}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Assign To</label>
+              <select
+                required
+                value={taskData.assigned_to}
+                onChange={(e) => setTaskData({...taskData, assigned_to: e.target.value})}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              >
+                <option value="">Select Team Member</option>
+                {teamMembers.map(member => (
+                  <option key={member.id} value={member.id}>{member.full_name}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Priority</label>
+              <select
+                value={taskData.priority}
+                onChange={(e) => setTaskData({...taskData, priority: e.target.value})}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              >
+                <option value="low">Low</option>
+                <option value="medium">Medium</option>
+                <option value="high">High</option>
+                <option value="urgent">Urgent</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Due Date</label>
+              <input
+                type="datetime-local"
+                value={taskData.due_date}
+                onChange={(e) => setTaskData({...taskData, due_date: e.target.value})}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              />
+            </div>
+
+            {error && (
+              <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">
+                {error}
+              </div>
+            )}
+
+            <div className="flex justify-end space-x-3 pt-4">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={loading}
+                className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50"
+              >
+                {loading ? 'Creating...' : 'Create Task'}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// Reminder Modal
+const ReminderModal = ({ isOpen, onClose, task, user }) => {
+  const [message, setMessage] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setError('');
+
+    try {
+      await axios.post(`${API}/tasks/${task.id}/reminders`, { 
+        task_id: task.id, 
+        message 
+      });
+      onClose();
+      setMessage('');
+      alert('Reminder sent successfully!');
+    } catch (error) {
+      setError(error.response?.data?.detail || 'Failed to send reminder');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
+      <div className="relative top-20 mx-auto p-5 border w-96 shadow-lg rounded-md bg-white">
+        <div className="mt-3">
+          <div className="flex justify-between items-center mb-4">
+            <h3 className="text-lg font-medium text-gray-900">Send Task Reminder</h3>
+            <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
+              <span className="sr-only">Close</span>
+              <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+
+          <div className="mb-4 p-3 bg-gray-50 rounded-lg">
+            <h4 className="font-medium text-gray-900">{task.title}</h4>
+            <p className="text-sm text-gray-600">{task.description}</p>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Reminder Message
+              </label>
+              <textarea
+                required
+                value={message}
+                onChange={(e) => setMessage(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                rows="3"
+                placeholder="Please complete this task by the due date..."
+              />
+            </div>
+
+            {error && (
+              <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">
+                {error}
+              </div>
+            )}
+
+            <div className="flex justify-end space-x-3 pt-4">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={loading}
+                className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50"
+              >
+                {loading ? 'Sending...' : 'Send Reminder'}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 // Dashboard Stats Component
 const DashboardStats = ({ stats, userRole }) => {
   const getStatsCards = () => {
@@ -180,8 +437,10 @@ const DashboardStats = ({ stats, userRole }) => {
   );
 };
 
-// Task List Component
-const TaskList = ({ tasks, userRole, onTaskUpdate }) => {
+// Enhanced Task List Component
+const TaskList = ({ tasks, userRole, onTaskUpdate, onDeleteTask }) => {
+  const [reminderModal, setReminderModal] = useState({ isOpen: false, task: null });
+
   const getStatusColor = (status) => {
     switch (status) {
       case 'completed': return 'bg-green-100 text-green-800';
@@ -209,6 +468,18 @@ const TaskList = ({ tasks, userRole, onTaskUpdate }) => {
     }
   };
 
+  const handleDeleteTask = async (taskId) => {
+    if (window.confirm('Are you sure you want to delete this task?')) {
+      try {
+        await axios.delete(`${API}/tasks/${taskId}`);
+        onDeleteTask();
+      } catch (error) {
+        console.error('Error deleting task:', error);
+        alert('Failed to delete task');
+      }
+    }
+  };
+
   if (!tasks.length) {
     return (
       <div className="bg-white rounded-lg shadow-sm p-8 text-center">
@@ -218,50 +489,75 @@ const TaskList = ({ tasks, userRole, onTaskUpdate }) => {
   }
 
   return (
-    <div className="bg-white rounded-lg shadow-sm overflow-hidden">
-      <div className="px-6 py-4 border-b border-gray-200">
-        <h3 className="text-lg font-medium text-gray-900">Tasks</h3>
-      </div>
-      <div className="divide-y divide-gray-200">
-        {tasks.map((task) => (
-          <div key={task.id} className="p-6 hover:bg-gray-50">
-            <div className="flex items-start justify-between">
-              <div className="flex-1">
-                <h4 className="text-sm font-medium text-gray-900">{task.title}</h4>
-                <p className="text-sm text-gray-600 mt-1">{task.description}</p>
-                <div className="flex items-center space-x-4 mt-3">
-                  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatusColor(task.status)} capitalize`}>
-                    {task.status.replace('_', ' ')}
-                  </span>
-                  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getPriorityColor(task.priority)} capitalize`}>
-                    {task.priority}
-                  </span>
-                  {task.due_date && (
-                    <span className="text-xs text-gray-500">
-                      Due: {new Date(task.due_date).toLocaleDateString()}
+    <>
+      <div className="bg-white rounded-lg shadow-sm overflow-hidden">
+        <div className="px-6 py-4 border-b border-gray-200">
+          <h3 className="text-lg font-medium text-gray-900">Tasks</h3>
+        </div>
+        <div className="divide-y divide-gray-200">
+          {tasks.map((task) => (
+            <div key={task.id} className="p-6 hover:bg-gray-50">
+              <div className="flex items-start justify-between">
+                <div className="flex-1">
+                  <h4 className="text-sm font-medium text-gray-900">{task.title}</h4>
+                  <p className="text-sm text-gray-600 mt-1">{task.description}</p>
+                  <div className="flex items-center space-x-4 mt-3">
+                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatusColor(task.status)} capitalize`}>
+                      {task.status.replace('_', ' ')}
                     </span>
+                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getPriorityColor(task.priority)} capitalize`}>
+                      {task.priority}
+                    </span>
+                    {task.due_date && (
+                      <span className="text-xs text-gray-500">
+                        Due: {new Date(task.due_date).toLocaleDateString()}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <div className="ml-4 flex items-center space-x-2">
+                  {userRole === 'team_member' && task.status !== 'completed' && (
+                    <select
+                      value={task.status}
+                      onChange={(e) => handleStatusChange(task.id, e.target.value)}
+                      className="text-sm border border-gray-300 rounded-md px-2 py-1"
+                    >
+                      <option value="to_do">To Do</option>
+                      <option value="in_progress">In Progress</option>
+                      <option value="completed">Completed</option>
+                      <option value="blocked">Blocked</option>
+                    </select>
+                  )}
+                  
+                  {(userRole === 'admin' || userRole === 'project_manager') && (
+                    <>
+                      <button
+                        onClick={() => setReminderModal({ isOpen: true, task })}
+                        className="text-blue-600 hover:text-blue-800 text-sm font-medium"
+                      >
+                        Send Reminder
+                      </button>
+                      <button
+                        onClick={() => handleDeleteTask(task.id)}
+                        className="text-red-600 hover:text-red-800 text-sm font-medium"
+                      >
+                        Delete
+                      </button>
+                    </>
                   )}
                 </div>
               </div>
-              {userRole === 'team_member' && task.status !== 'completed' && (
-                <div className="ml-4">
-                  <select
-                    value={task.status}
-                    onChange={(e) => handleStatusChange(task.id, e.target.value)}
-                    className="text-sm border border-gray-300 rounded-md px-2 py-1"
-                  >
-                    <option value="to_do">To Do</option>
-                    <option value="in_progress">In Progress</option>
-                    <option value="completed">Completed</option>
-                    <option value="blocked">Blocked</option>
-                  </select>
-                </div>
-              )}
             </div>
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
-    </div>
+
+      <ReminderModal
+        isOpen={reminderModal.isOpen}
+        onClose={() => setReminderModal({ isOpen: false, task: null })}
+        task={reminderModal.task}
+      />
+    </>
   );
 };
 
@@ -271,7 +567,9 @@ const Dashboard = ({ user }) => {
   const [tasks, setTasks] = useState([]);
   const [projects, setProjects] = useState([]);
   const [users, setUsers] = useState([]);
+  const [teamMembers, setTeamMembers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [createTaskModal, setCreateTaskModal] = useState(false);
 
   const loadData = async () => {
     try {
@@ -293,6 +591,12 @@ const Dashboard = ({ user }) => {
       if (user.role === 'admin') {
         const usersResponse = await axios.get(`${API}/users`);
         setUsers(usersResponse.data);
+      }
+
+      // Load team members (admin and project managers)
+      if (user.role === 'admin' || user.role === 'project_manager') {
+        const teamMembersResponse = await axios.get(`${API}/users/team-members`);
+        setTeamMembers(teamMembersResponse.data);
       }
       
     } catch (error) {
@@ -317,15 +621,24 @@ const Dashboard = ({ user }) => {
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
-        <div className="mb-8">
-          <h2 className="text-2xl font-bold text-gray-900 mb-2">
-            Dashboard
-          </h2>
-          <p className="text-gray-600">
-            {user.role === 'admin' && 'Manage users, projects, and monitor overall performance'}
-            {user.role === 'project_manager' && 'Manage your projects and track team progress'}
-            {user.role === 'team_member' && 'View and update your assigned tasks'}
-          </p>
+        <div className="mb-8 flex justify-between items-center">
+          <div>
+            <h2 className="text-2xl font-bold text-gray-900 mb-2">Dashboard</h2>
+            <p className="text-gray-600">
+              {user.role === 'admin' && 'Manage users, projects, and monitor overall performance'}
+              {user.role === 'project_manager' && 'Manage your projects and track team progress'}
+              {user.role === 'team_member' && 'View and update your assigned tasks'}
+            </p>
+          </div>
+          
+          {(user.role === 'admin' || user.role === 'project_manager') && (
+            <button
+              onClick={() => setCreateTaskModal(true)}
+              className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium transition duration-200"
+            >
+              Create Task
+            </button>
+          )}
         </div>
 
         <DashboardStats stats={stats} userRole={user.role} />
@@ -335,6 +648,7 @@ const Dashboard = ({ user }) => {
             tasks={tasks} 
             userRole={user.role} 
             onTaskUpdate={loadData}
+            onDeleteTask={loadData}
           />
           
           <div className="bg-white rounded-lg shadow-sm overflow-hidden">
@@ -346,11 +660,12 @@ const Dashboard = ({ user }) => {
                 <div key={project.id} className="p-6">
                   <h4 className="text-sm font-medium text-gray-900">{project.name}</h4>
                   <p className="text-sm text-gray-600 mt-1">{project.description}</p>
-                  {project.deadline && (
-                    <p className="text-xs text-gray-500 mt-2">
-                      Deadline: {new Date(project.deadline).toLocaleDateString()}
-                    </p>
-                  )}
+                  <div className="mt-2 text-xs text-gray-500 space-y-1">
+                    <div>Team Members: {project.team_members?.length || 0}</div>
+                    {project.deadline && (
+                      <div>Deadline: {new Date(project.deadline).toLocaleDateString()}</div>
+                    )}
+                  </div>
                 </div>
               )) : (
                 <div className="p-6 text-center text-gray-500">
@@ -361,7 +676,7 @@ const Dashboard = ({ user }) => {
           </div>
         </div>
 
-        {user.role === 'admin' && (
+        {user.role === 'admin' && users.length > 0 && (
           <div className="mt-8 bg-white rounded-lg shadow-sm overflow-hidden">
             <div className="px-6 py-4 border-b border-gray-200">
               <h3 className="text-lg font-medium text-gray-900">Users</h3>
@@ -382,6 +697,14 @@ const Dashboard = ({ user }) => {
           </div>
         )}
       </div>
+
+      <TaskCreateModal
+        isOpen={createTaskModal}
+        onClose={() => setCreateTaskModal(false)}
+        onTaskCreated={loadData}
+        projects={projects}
+        teamMembers={teamMembers}
+      />
     </div>
   );
 };
