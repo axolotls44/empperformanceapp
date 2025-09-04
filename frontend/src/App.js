@@ -2084,6 +2084,7 @@ const Dashboard = ({ user }) => {
 // Main App Component
 function App() {
   const [user, setUser] = useState(null);
+  const [currentView, setCurrentView] = useState('dashboard');
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -2105,10 +2106,27 @@ function App() {
     setUser(userData);
   };
 
-  const handleLogout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
-    setUser(null);
+  const handleProfileUpdate = (updatedUser) => {
+    setUser(updatedUser);
+  };
+
+  const renderView = () => {
+    switch (currentView) {
+      case 'profile':
+        return <ProfileView user={user} onProfileUpdate={handleProfileUpdate} />;
+      case 'users':
+        return user.role === 'admin' ? <UsersView user={user} /> : <Dashboard user={user} />;
+      case 'projects':
+        return <ProjectsView user={user} />;
+      case 'tasks':
+        return <TasksView user={user} />;
+      case 'analytics':
+        return <AnalyticsView user={user} />;
+      case 'settings':
+        return <SettingsView user={user} />;
+      default:
+        return <Dashboard user={user} />;
+    }
   };
 
   if (loading) {
@@ -2127,11 +2145,12 @@ function App() {
       <BrowserRouter>
         {user ? (
           <div>
-            <Header user={user} onLogout={handleLogout} />
-            <Routes>
-              <Route path="/" element={<Dashboard user={user} />} />
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
+            <Navigation 
+              user={user} 
+              currentView={currentView} 
+              onViewChange={setCurrentView} 
+            />
+            {renderView()}
           </div>
         ) : (
           <Routes>
