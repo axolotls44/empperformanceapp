@@ -413,6 +413,170 @@ const PriorityChart = ({ tasks }) => {
   return <Bar data={data} options={options} />;
 };
 
+// User Management Modal (Admin Only)
+const UserModal = ({ isOpen, onClose, onUserSaved, user = null }) => {
+  const [userData, setUserData] = useState({
+    username: '',
+    email: '',
+    password: '',
+    role: 'team_member',
+    full_name: ''
+  });
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (user) {
+      setUserData({
+        username: user.username || '',
+        email: user.email || '',
+        password: '', // Don't prefill password
+        role: user.role || 'team_member',
+        full_name: user.full_name || ''
+      });
+    } else {
+      setUserData({
+        username: '',
+        email: '',
+        password: '',
+        role: 'team_member',
+        full_name: ''
+      });
+    }
+  }, [user, isOpen]);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setError('');
+
+    try {
+      if (user) {
+        await axios.put(`${API}/users/${user.id}`, userData);
+      } else {
+        await axios.post(`${API}/users`, userData);
+      }
+      
+      onUserSaved();
+      onClose();
+    } catch (error) {
+      setError(error.response?.data?.detail || `Failed to ${user ? 'update' : 'create'} user`);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm overflow-y-auto h-full w-full z-50">
+      <div className="relative top-20 mx-auto p-8 border w-full max-w-2xl shadow-2xl rounded-2xl bg-white">
+        <div className="flex justify-between items-center mb-6">
+          <h3 className="text-2xl font-bold text-gray-900">
+            {user ? 'Edit User' : 'Create New User'}
+          </h3>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 p-2 hover:bg-gray-100 rounded-lg transition duration-200">
+            <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-2">Username</label>
+              <input
+                type="text"
+                required
+                value={userData.username}
+                onChange={(e) => setUserData({...userData, username: e.target.value})}
+                className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition duration-200"
+                placeholder="Enter username"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-2">Full Name</label>
+              <input
+                type="text"
+                required
+                value={userData.full_name}
+                onChange={(e) => setUserData({...userData, full_name: e.target.value})}
+                className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition duration-200"
+                placeholder="Enter full name"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-2">Email</label>
+              <input
+                type="email"
+                required
+                value={userData.email}
+                onChange={(e) => setUserData({...userData, email: e.target.value})}
+                className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition duration-200"
+                placeholder="Enter email address"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-2">Role</label>
+              <select
+                required
+                value={userData.role}
+                onChange={(e) => setUserData({...userData, role: e.target.value})}
+                className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition duration-200"
+              >
+                <option value="team_member">Team Member</option>
+                <option value="project_manager">Project Manager</option>
+                <option value="admin">Admin</option>
+              </select>
+            </div>
+
+            <div className="md:col-span-2">
+              <label className="block text-sm font-semibold text-gray-700 mb-2">
+                Password {user && '(leave blank to keep current)'}
+              </label>
+              <input
+                type="password"
+                required={!user}
+                value={userData.password}
+                onChange={(e) => setUserData({...userData, password: e.target.value})}
+                className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition duration-200"
+                placeholder={user ? "Enter new password (optional)" : "Enter password"}
+              />
+            </div>
+          </div>
+
+          {error && (
+            <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl">
+              {error}
+            </div>
+          )}
+
+          <div className="flex justify-end space-x-4 pt-6 border-t border-gray-100">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-6 py-3 border border-gray-300 rounded-xl text-gray-700 hover:bg-gray-50 font-medium transition duration-200"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="px-6 py-3 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-xl hover:from-blue-700 hover:to-purple-700 disabled:opacity-50 font-medium transition duration-200"
+            >
+              {loading ? `${user ? 'Updating' : 'Creating'}...` : `${user ? 'Update' : 'Create'} User`}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
+
 // Project Management Modal
 const ProjectModal = ({ isOpen, onClose, onProjectSaved, project = null, projectManagers, teamMembers }) => {
   const [projectData, setProjectData] = useState({
@@ -1081,7 +1245,7 @@ const TaskList = ({ tasks, userRole, onTaskUpdate, onDeleteTask }) => {
 };
 
 // Enhanced Projects Component
-const ProjectsSection = ({ projects, userRole, onProjectUpdate, onProjectDelete }) => {
+const ProjectsSection = ({ projects, userRole, onProjectUpdate, onProjectDelete, onProjectEdit }) => {
   const handleDeleteProject = async (projectId) => {
     if (window.confirm('Are you sure you want to delete this project? All associated tasks will also be deleted.')) {
       try {
@@ -1135,16 +1299,90 @@ const ProjectsSection = ({ projects, userRole, onProjectUpdate, onProjectDelete 
                   />
                 </div>
               </div>
-              {userRole === 'admin' && (
-                <div className="ml-4 flex space-x-2">
+              <div className="ml-4 flex space-x-2">
+                {(userRole === 'admin' || userRole === 'project_manager') && (
+                  <button
+                    onClick={() => onProjectEdit(project)}
+                    className="text-blue-600 hover:text-blue-800 text-sm font-medium px-3 py-1 rounded-lg hover:bg-blue-50 transition duration-200"
+                  >
+                    ✏️ Edit
+                  </button>
+                )}
+                {(userRole === 'admin' || (userRole === 'project_manager' && project.manager_name === project.manager_name)) && (
                   <button
                     onClick={() => handleDeleteProject(project.id)}
                     className="text-red-600 hover:text-red-800 text-sm font-medium px-3 py-1 rounded-lg hover:bg-red-50 transition duration-200"
                   >
                     🗑️ Delete
                   </button>
-                </div>
-              )}
+                )}
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+// Enhanced User Management Section (Admin Only)
+const UserManagementSection = ({ users, onUserEdit, onUserDelete }) => {
+  const handleDeleteUser = async (userId) => {
+    if (window.confirm('Are you sure you want to delete this user? All associated data will be removed.')) {
+      try {
+        await axios.delete(`${API}/users/${userId}`);
+        onUserDelete();
+      } catch (error) {
+        console.error('Error deleting user:', error);
+        alert('Failed to delete user: ' + (error.response?.data?.detail || 'Unknown error'));
+      }
+    }
+  };
+
+  return (
+    <div className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg overflow-hidden border border-gray-100">
+      <div className="px-6 py-4 border-b border-gray-100 bg-gradient-to-r from-gray-50 to-gray-100">
+        <h3 className="text-lg font-bold text-gray-900">👥 User Management</h3>
+      </div>
+      <div className="divide-y divide-gray-100">
+        {users.map((userItem) => (
+          <div key={userItem.id} className="p-6 flex items-center justify-between hover:bg-gray-50/50 transition-colors duration-200">
+            <div className="flex items-center space-x-3">
+              <div className={`w-10 h-10 rounded-full flex items-center justify-center text-white font-semibold ${
+                userItem.role === 'admin' ? 'bg-blue-500' :
+                userItem.role === 'project_manager' ? 'bg-green-500' :
+                'bg-purple-500'
+              }`}>
+                {userItem.full_name.charAt(0)}
+              </div>
+              <div>
+                <h4 className="text-sm font-semibold text-gray-900">{userItem.full_name}</h4>
+                <p className="text-xs text-gray-600">{userItem.email}</p>
+                <p className="text-xs text-gray-500">@{userItem.username}</p>
+              </div>
+            </div>
+            <div className="flex items-center space-x-3">
+              <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold ${
+                userItem.role === 'admin' ? 'bg-blue-100 text-blue-800' :
+                userItem.role === 'project_manager' ? 'bg-green-100 text-green-800' :
+                'bg-purple-100 text-purple-800'
+              } capitalize`}>
+                {userItem.role.replace('_', ' ')}
+              </span>
+              <div className="flex space-x-2">
+                <button
+                  onClick={() => onUserEdit(userItem)}
+                  className="text-blue-600 hover:text-blue-800 text-sm font-medium px-2 py-1 rounded-lg hover:bg-blue-50 transition duration-200"
+                >
+                  ✏️
+                </button>
+                <button
+                  onClick={() => handleDeleteUser(userItem.id)}
+                  className="text-red-600 hover:text-red-800 text-sm font-medium px-2 py-1 rounded-lg hover:bg-red-50 transition duration-200"
+                >
+                  🗑️
+                </button>
+              </div>
             </div>
           </div>
         ))}
@@ -1166,6 +1404,7 @@ const Dashboard = ({ user }) => {
   const [loading, setLoading] = useState(true);
   const [createTaskModal, setCreateTaskModal] = useState(false);
   const [projectModal, setProjectModal] = useState({ isOpen: false, project: null });
+  const [userModal, setUserModal] = useState({ isOpen: false, user: null });
 
   const loadData = async () => {
     try {
@@ -1233,14 +1472,34 @@ const Dashboard = ({ user }) => {
               {user.role === 'team_member' && '👩‍💻 My Workspace'}
             </h2>
             <p className="text-gray-600">
-              {user.role === 'admin' && 'Monitor system performance and manage all operations'}
-              {user.role === 'project_manager' && 'Oversee your projects and team productivity'}
+              {user.role === 'admin' && 'Full system control: manage users, projects, and monitor performance'}
+              {user.role === 'project_manager' && 'Create and manage projects, assign tasks, track team progress'}
               {user.role === 'team_member' && 'Track your tasks and progress'}
             </p>
           </div>
           
           <div className="flex space-x-3">
             {user.role === 'admin' && (
+              <>
+                <button
+                  onClick={() => setUserModal({ isOpen: true, user: null })}
+                  className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white px-6 py-3 rounded-xl font-semibold shadow-lg hover:shadow-xl transition-all duration-200 flex items-center space-x-2"
+                >
+                  <span>👤</span>
+                  <span>Add User</span>
+                </button>
+                
+                <button
+                  onClick={() => setProjectModal({ isOpen: true, project: null })}
+                  className="bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white px-6 py-3 rounded-xl font-semibold shadow-lg hover:shadow-xl transition-all duration-200 flex items-center space-x-2"
+                >
+                  <span>📁</span>
+                  <span>Create Project</span>
+                </button>
+              </>
+            )}
+
+            {user.role === 'project_manager' && (
               <button
                 onClick={() => setProjectModal({ isOpen: true, project: null })}
                 className="bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white px-6 py-3 rounded-xl font-semibold shadow-lg hover:shadow-xl transition-all duration-200 flex items-center space-x-2"
@@ -1314,43 +1573,16 @@ const Dashboard = ({ user }) => {
             userRole={user.role}
             onProjectUpdate={loadData}
             onProjectDelete={loadData}
+            onProjectEdit={(project) => setProjectModal({ isOpen: true, project })}
           />
 
-          {user.role === 'admin' && users.length > 0 && (
-            <div className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg overflow-hidden border border-gray-100">
-              <div className="px-6 py-4 border-b border-gray-100 bg-gradient-to-r from-gray-50 to-gray-100">
-                <h3 className="text-lg font-bold text-gray-900">👥 Team Members</h3>
-              </div>
-              <div className="divide-y divide-gray-100">
-                {users.map((userItem) => (
-                  <div key={userItem.id} className="p-6 flex items-center justify-between hover:bg-gray-50/50 transition-colors duration-200">
-                    <div className="flex items-center space-x-3">
-                      <div className={`w-10 h-10 rounded-full flex items-center justify-center text-white font-semibold ${
-                        userItem.role === 'admin' ? 'bg-blue-500' :
-                        userItem.role === 'project_manager' ? 'bg-green-500' :
-                        'bg-purple-500'
-                      }`}>
-                        {userItem.full_name.charAt(0)}
-                      </div>
-                      <div>
-                        <h4 className="text-sm font-semibold text-gray-900">{userItem.full_name}</h4>
-                        <p className="text-xs text-gray-600">{userItem.email}</p>
-                      </div>
-                    </div>
-                    <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold ${
-                      userItem.role === 'admin' ? 'bg-blue-100 text-blue-800' :
-                      userItem.role === 'project_manager' ? 'bg-green-100 text-green-800' :
-                      'bg-purple-100 text-purple-800'
-                    } capitalize`}>
-                      {userItem.role.replace('_', ' ')}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {user.role !== 'admin' && (
+          {user.role === 'admin' && users.length > 0 ? (
+            <UserManagementSection 
+              users={users}
+              onUserEdit={(user) => setUserModal({ isOpen: true, user })}
+              onUserDelete={loadData}
+            />
+          ) : user.role !== 'admin' && (
             <div className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg p-6 border border-gray-100">
               <h3 className="text-lg font-bold text-gray-900 mb-4">📈 Performance Metrics</h3>
               <div className="space-y-4">
@@ -1396,6 +1628,13 @@ const Dashboard = ({ user }) => {
         project={projectModal.project}
         projectManagers={projectManagers}
         teamMembers={teamMembers}
+      />
+
+      <UserModal
+        isOpen={userModal.isOpen}
+        onClose={() => setUserModal({ isOpen: false, user: null })}
+        onUserSaved={loadData}
+        user={userModal.user}
       />
     </div>
   );
