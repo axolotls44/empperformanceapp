@@ -378,6 +378,79 @@ async def update_task(
     
     return Task(**task)
 
+# Task Reminder Routes
+class ReminderCreate(BaseModel):
+    task_id: str
+    message: str
+
+class TaskReminder(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    task_id: str
+    message: str
+    sent_by: str
+    sent_to: str
+    sent_at: datetime = Field(default_factory=datetime.utcnow)
+
+@api_router.post("/tasks/{task_id}/reminders", response_model=TaskReminder)
+async def send_task_reminder(
+    task_id: str,
+    reminder_data: ReminderCreate,
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.PROJECT_MANAGER]))
+):
+    # Verify task exists
+    task = await db.tasks.find_one({"id": task_id})
+    if not task:
+        raise HTTPException(status_code=404, detail="Task not found")
+    
+    # Verify assigned user exists
+    assigned_user = await db.users.find_one({"id": task["assigned_to"]})
+    if not assigned_user:
+        raise HTTPException(status_code=400, detail="Assigned user not found")
+    
+    # Create reminder
+    reminder = TaskReminder(
+        task_id=task_id,
+        message=reminder_data.message,
+        sent_by=current_user["id"],
+        sent_to=task["assigned_to"]
+    )
+    
+    await db.task_reminders.insert_one(reminder.dict())
+    return reminder
+
+@api_router.get("/tasks/{task_id}/reminders", response_model=List[TaskReminder])
+async def get_task_reminders(
+    task_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    reminders = await db.task_reminders.find({"task_id": task_id}).to_list(1000)
+    return [TaskReminder(**reminder) for reminder in reminders]
+
+@api_router.get("/reminders/received", response_model=List[TaskReminder])
+async def get_received_reminders(current_user: dict = Depends(get_current_user)):
+    reminders = await db.task_reminders.find({"sent_to": current_user["id"]}).to_list(1000)
+    return [TaskReminder(**reminder) for reminder in reminders]
+
+@api_router.delete("/tasks/{task_id}", response_model=dict)
+async def delete_task(
+    task_id: str,
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.PROJECT_MANAGER]))
+):
+    task = await db.tasks.find_one({"id": task_id})
+    if not task:
+        raise HTTPException(status_code=404, detail="Task not found")
+    
+    # Check permissions for project managers
+    if current_user["role"] == UserRole.PROJECT_MANAGER:
+        project = await db.projects.find_one({"id": task["project_id"]})
+        if not project or project["manager_id"] != current_user["id"]:
+            raise HTTPException(status_code=403, detail="Not authorized to delete this task")
+    
+    await db.tasks.delete_one({"id": task_id})
+    await db.task_reminders.delete_many({"task_id": task_id})
+    
+    return {"message": "Task deleted successfully"}
+
 # Dashboard/Analytics Routes
 @api_router.get("/dashboard/stats")
 async def get_dashboard_stats(current_user: dict = Depends(get_current_user)):
