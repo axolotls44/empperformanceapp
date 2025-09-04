@@ -188,6 +188,11 @@ def require_role(required_roles: List[UserRole]):
         return current_user
     return role_checker
 
+# Basic Routes
+@api_router.get("/")
+async def root():
+    return {"message": "Task Management API is running!"}
+
 # Authentication Routes
 @api_router.post("/auth/register", response_model=UserResponse)
 async def register(user_data: UserCreate):
