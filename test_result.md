@@ -589,6 +589,8 @@ agent_communication:
       message: "PROFILE UPDATE BUG FIX: Identified and fixed the 'update not works' issue. Root cause was missing PUT /users/me endpoint - frontend was trying to call admin-only /users/{user_id} endpoint. Added new self-profile update endpoint and updated frontend accordingly. Ready for backend testing of profile update functionality."
     - agent: "main"
       message: "PHONE NUMBER UPDATE ISSUE RESOLVED: User reported phone/WhatsApp number updates not working. Root cause: frontend missing required 'role' field in update request. Fixed by adding role: user.role to updateData. Backend testing confirms ALL profile updates now work perfectly including phone numbers in multiple formats. Issue completely resolved."
+    - agent: "main"
+      message: "REACT ERROR COMPLETELY FIXED: User reported React error 'Objects are not valid as a React child'. Root cause: FastAPI validation errors being rendered directly. SOLUTION: (1) Created UserUpdate model with optional password for profile updates (2) Enhanced frontend error handling to extract validation error messages (3) Fixed password field handling. Backend testing confirms all profile functionality working perfectly. All critical issues resolved."
     - agent: "testing"
       message: "PROFILE UPDATE TESTING COMPLETE: ✅ Successfully tested the PUT /users/me endpoint fix. All functionality working correctly: authentication required, profile retrieval, field updates (username, email, full_name, phone_number), password hashing, duplicate prevention, and role preservation. The 'update not works' bug has been fully resolved. Created comprehensive backend_test.py for future testing. No critical issues found."
     - agent: "testing"
