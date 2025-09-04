@@ -1416,7 +1416,14 @@ const UserManagementSection = ({ users, onUserEdit, onUserDelete }) => {
               <div>
                 <h4 className="text-sm font-semibold text-gray-900">{userItem.full_name}</h4>
                 <p className="text-xs text-gray-600">{userItem.email}</p>
-                <p className="text-xs text-gray-500">@{userItem.username}</p>
+                <div className="flex items-center space-x-2 mt-1">
+                  <p className="text-xs text-gray-500">@{userItem.username}</p>
+                  {userItem.phone_number && (
+                    <span className="text-xs bg-green-100 text-green-800 px-2 py-1 rounded-full">
+                      📱 {userItem.phone_number}
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
             <div className="flex items-center space-x-3">
