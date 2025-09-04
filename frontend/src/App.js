@@ -2081,6 +2081,152 @@ const Dashboard = ({ user }) => {
   );
 };
 
+// Placeholder View Components
+const UsersView = ({ user }) => {
+  const [users, setUsers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [userModal, setUserModal] = useState({ isOpen: false, user: null });
+
+  const loadUsers = async () => {
+    try {
+      setLoading(true);
+      const response = await axios.get(`${API}/users`);
+      setUsers(response.data);
+    } catch (error) {
+      console.error('Error loading users:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadUsers();
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 flex items-center justify-center">
+        <div className="text-lg text-gray-600">Loading users...</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50">
+      <div className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
+        <div className="mb-8 flex justify-between items-center">
+          <div>
+            <h2 className="text-3xl font-bold bg-gradient-to-r from-gray-900 to-gray-600 bg-clip-text text-transparent mb-2">
+              👥 User Management
+            </h2>
+            <p className="text-gray-600">Manage all system users and their roles</p>
+          </div>
+          <button
+            onClick={() => setUserModal({ isOpen: true, user: null })}
+            className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white px-6 py-3 rounded-xl font-semibold shadow-lg hover:shadow-xl transition-all duration-200 flex items-center space-x-2"
+          >
+            <span>➕</span>
+            <span>Add User</span>
+          </button>
+        </div>
+
+        <UserManagementSection 
+          users={users}
+          onUserEdit={(user) => setUserModal({ isOpen: true, user })}
+          onUserDelete={loadUsers}
+        />
+
+        <UserModal
+          isOpen={userModal.isOpen}
+          onClose={() => setUserModal({ isOpen: false, user: null })}
+          onUserSaved={loadUsers}
+          user={userModal.user}
+        />
+      </div>
+    </div>
+  );
+};
+
+const ProjectsView = ({ user }) => {
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50">
+      <div className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
+        <div className="mb-8">
+          <h2 className="text-3xl font-bold bg-gradient-to-r from-gray-900 to-gray-600 bg-clip-text text-transparent mb-2">
+            📁 Projects
+          </h2>
+          <p className="text-gray-600">Manage your projects and teams</p>
+        </div>
+        <div className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg p-12 text-center border border-gray-100">
+          <div className="text-6xl mb-4">🚧</div>
+          <p className="text-gray-500 text-lg">Projects view coming soon!</p>
+          <p className="text-gray-400 text-sm mt-2">Full project management interface will be available here</p>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const TasksView = ({ user }) => {
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50">
+      <div className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
+        <div className="mb-8">
+          <h2 className="text-3xl font-bold bg-gradient-to-r from-gray-900 to-gray-600 bg-clip-text text-transparent mb-2">
+            ✅ Tasks
+          </h2>
+          <p className="text-gray-600">View and manage your tasks</p>
+        </div>
+        <div className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg p-12 text-center border border-gray-100">
+          <div className="text-6xl mb-4">📝</div>
+          <p className="text-gray-500 text-lg">Tasks view coming soon!</p>
+          <p className="text-gray-400 text-sm mt-2">Detailed task management interface will be available here</p>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const AnalyticsView = ({ user }) => {
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50">
+      <div className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
+        <div className="mb-8">
+          <h2 className="text-3xl font-bold bg-gradient-to-r from-gray-900 to-gray-600 bg-clip-text text-transparent mb-2">
+            📊 Analytics
+          </h2>
+          <p className="text-gray-600">View detailed performance analytics</p>
+        </div>
+        <div className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg p-12 text-center border border-gray-100">
+          <div className="text-6xl mb-4">📈</div>
+          <p className="text-gray-500 text-lg">Advanced analytics coming soon!</p>
+          <p className="text-gray-400 text-sm mt-2">Comprehensive reporting and insights will be available here</p>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const SettingsView = ({ user }) => {
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50">
+      <div className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
+        <div className="mb-8">
+          <h2 className="text-3xl font-bold bg-gradient-to-r from-gray-900 to-gray-600 bg-clip-text text-transparent mb-2">
+            ⚙️ Settings
+          </h2>
+          <p className="text-gray-600">Configure your application preferences</p>
+        </div>
+        <div className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg p-12 text-center border border-gray-100">
+          <div className="text-6xl mb-4">🔧</div>
+          <p className="text-gray-500 text-lg">Settings panel coming soon!</p>
+          <p className="text-gray-400 text-sm mt-2">Application settings and preferences will be available here</p>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 // Main App Component
 function App() {
   const [user, setUser] = useState(null);
