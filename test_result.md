@@ -360,6 +360,9 @@ backend:
         - working: true
           agent: "testing"
           comment: "COMPREHENSIVE TESTING COMPLETED: PUT /users/me endpoint working perfectly. ✅ Authentication required (403 without token) ✅ GET /users/me retrieves current user profile ✅ PUT /users/me updates username, email, full_name, phone_number successfully ✅ Password updates work and are properly hashed ✅ Duplicate username/email validation prevents conflicts ✅ Role preservation (users cannot escalate their own roles) ✅ All profile update functionality working as expected. The fix successfully resolved the 'update not works' issue."
+        - working: true
+          agent: "testing"
+          comment: "INTENSIVE PHONE NUMBER UPDATE TESTING COMPLETED: ✅ All 8 phone number formats tested and working (+1234567890, +1-555-123-4567, +44 20 7946 0958, 555-123-4567, (555) 123-4567, +91 98765 43210, +86 138 0013 8000, 1234567890) ✅ Phone number persistence verified in database ✅ Empty/null phone number handling works correctly ✅ Role field inclusion fix verified - role preserved during phone updates ✅ Complete profile updates with phone numbers working ✅ WhatsApp notification compatibility confirmed. The user's reported issue 'phone or whatsapp mobile number unfortunately its not works' has been FULLY RESOLVED. Phone number update functionality is working perfectly."
 
   - task: "Advanced Reminder Interface"
     implemented: true
