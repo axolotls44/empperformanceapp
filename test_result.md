@@ -362,17 +362,41 @@ frontend:
           agent: "main"
           comment: "Project listing in dashboard with project details and deadline information"
 
-  - task: "User Management UI (Admin)"
+  - task: "Task Creation & Assignment UI"
     implemented: true
     working: "NA"
     file: "/app/frontend/src/App.js"
     stuck_count: 0
-    priority: "medium"
+    priority: "high"
     needs_retesting: true
     status_history:
         - working: "NA"
           agent: "main"
-          comment: "Admin-only user list component showing all users with roles and contact information"
+          comment: "Task creation modal implemented with project selection, team member assignment, priority setting, and due date. Available for managers and admins."
+
+  - task: "Task Reminder UI"
+    implemented: true
+    working: "NA"
+    file: "/app/frontend/src/App.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "Reminder modal implemented. Managers and admins can send custom reminder messages to team members for specific tasks."
+
+  - task: "Enhanced Task Management UI"
+    implemented: true
+    working: "NA"
+    file: "/app/frontend/src/App.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "Enhanced task list with delete functionality for managers/admins, send reminder buttons, and improved status management for team members."
 
 metadata:
   created_by: "main_agent"
