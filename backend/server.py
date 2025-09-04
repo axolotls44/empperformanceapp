@@ -291,15 +291,20 @@ async def get_current_user_profile(current_user: dict = Depends(get_current_user
 @api_router.post("/projects", response_model=Project)
 async def create_project(
     project_data: ProjectCreate,
-    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+    current_user: dict = Depends(require_role([UserRole.ADMIN, UserRole.PROJECT_MANAGER]))
 ):
-    # Verify manager exists and has correct role
-    manager = await db.users.find_one({"id": project_data.manager_id})
-    if not manager or manager["role"] not in [UserRole.PROJECT_MANAGER, UserRole.ADMIN]:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid project manager"
-        )
+    # For project managers, they become the manager of projects they create
+    if current_user["role"] == UserRole.PROJECT_MANAGER:
+        project_data.manager_id = current_user["id"]
+    else:
+        # Admin can specify any manager
+        # Verify manager exists and has correct role
+        manager = await db.users.find_one({"id": project_data.manager_id})
+        if not manager or manager["role"] not in [UserRole.PROJECT_MANAGER, UserRole.ADMIN]:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid project manager"
+            )
     
     project = Project(**project_data.dict())
     await db.projects.insert_one(project.dict())
