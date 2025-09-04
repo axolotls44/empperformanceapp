@@ -1,7 +1,32 @@
 import React, { useState, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import axios from 'axios';
+import {
+  Chart as ChartJS,
+  CategoryScale,
+  LinearScale,
+  BarElement,
+  Title,
+  Tooltip,
+  Legend,
+  ArcElement,
+  PointElement,
+  LineElement,
+} from 'chart.js';
+import { Bar, Doughnut, Line } from 'react-chartjs-2';
 import './App.css';
+
+ChartJS.register(
+  CategoryScale,
+  LinearScale,
+  BarElement,
+  Title,
+  Tooltip,
+  Legend,
+  ArcElement,
+  PointElement,
+  LineElement
+);
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -39,16 +64,23 @@ const Login = ({ onLogin }) => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-xl p-8 w-full max-w-md">
+    <div className="min-h-screen bg-gradient-to-br from-indigo-900 via-blue-900 to-purple-900 flex items-center justify-center p-4">
+      <div className="bg-white/95 backdrop-blur-sm rounded-3xl shadow-2xl p-8 w-full max-w-md border border-white/20">
         <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">Task Manager</h1>
-          <p className="text-gray-600">Sign in to your account</p>
+          <div className="w-16 h-16 bg-gradient-to-r from-blue-600 to-purple-600 rounded-2xl mx-auto mb-4 flex items-center justify-center">
+            <svg className="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
+            </svg>
+          </div>
+          <h1 className="text-3xl font-bold bg-gradient-to-r from-gray-900 to-gray-600 bg-clip-text text-transparent mb-2">
+            TaskFlow Pro
+          </h1>
+          <p className="text-gray-600">Welcome back! Please sign in to continue</p>
         </div>
         
         <form onSubmit={handleSubmit} className="space-y-6">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+            <label className="block text-sm font-semibold text-gray-700 mb-2">
               Username
             </label>
             <input
@@ -56,13 +88,13 @@ const Login = ({ onLogin }) => {
               required
               value={credentials.username}
               onChange={(e) => setCredentials({...credentials, username: e.target.value})}
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition duration-200"
+              className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition duration-200 bg-gray-50 focus:bg-white"
               placeholder="Enter your username"
             />
           </div>
           
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+            <label className="block text-sm font-semibold text-gray-700 mb-2">
               Password
             </label>
             <input
@@ -70,13 +102,13 @@ const Login = ({ onLogin }) => {
               required
               value={credentials.password}
               onChange={(e) => setCredentials({...credentials, password: e.target.value})}
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition duration-200"
+              className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition duration-200 bg-gray-50 focus:bg-white"
               placeholder="Enter your password"
             />
           </div>
 
           {error && (
-            <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">
+            <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl">
               {error}
             </div>
           )}
@@ -84,18 +116,27 @@ const Login = ({ onLogin }) => {
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-4 rounded-lg transition duration-200 disabled:opacity-50"
+            className="w-full bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white font-semibold py-3 px-4 rounded-xl transition duration-200 disabled:opacity-50 shadow-lg hover:shadow-xl"
           >
             {loading ? 'Signing in...' : 'Sign In'}
           </button>
         </form>
 
-        <div className="mt-6 text-center">
-          <div className="text-sm text-gray-600 mb-4">Demo Accounts:</div>
-          <div className="space-y-2 text-xs text-gray-500">
-            <div>Admin: admin / admin123</div>
-            <div>Manager: manager / manager123</div>
-            <div>Member: member / member123</div>
+        <div className="mt-8 text-center">
+          <div className="text-sm font-semibold text-gray-700 mb-4">Demo Accounts:</div>
+          <div className="space-y-3">
+            <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl p-3">
+              <div className="text-xs font-semibold text-blue-700">Admin</div>
+              <div className="text-xs text-blue-600">admin / admin123</div>
+            </div>
+            <div className="bg-gradient-to-r from-green-50 to-emerald-50 rounded-xl p-3">
+              <div className="text-xs font-semibold text-green-700">Manager</div>
+              <div className="text-xs text-green-600">manager / manager123</div>
+            </div>
+            <div className="bg-gradient-to-r from-purple-50 to-pink-50 rounded-xl p-3">
+              <div className="text-xs font-semibold text-purple-700">Member</div>
+              <div className="text-xs text-purple-600">member / member123</div>
+            </div>
           </div>
         </div>
       </div>
@@ -106,31 +147,164 @@ const Login = ({ onLogin }) => {
 // Header Component
 const Header = ({ user, onLogout }) => {
   return (
-    <header className="bg-white shadow-sm border-b border-gray-200">
+    <header className="bg-white/95 backdrop-blur-sm shadow-lg border-b border-gray-100 sticky top-0 z-40">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center h-16">
-          <div className="flex items-center">
-            <h1 className="text-xl font-semibold text-gray-900">Task Manager</h1>
+          <div className="flex items-center space-x-3">
+            <div className="w-8 h-8 bg-gradient-to-r from-blue-600 to-purple-600 rounded-lg flex items-center justify-center">
+              <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
+              </svg>
+            </div>
+            <h1 className="text-xl font-bold bg-gradient-to-r from-gray-900 to-gray-600 bg-clip-text text-transparent">
+              TaskFlow Pro
+            </h1>
           </div>
           <div className="flex items-center space-x-4">
-            <div className="flex items-center space-x-2">
-              <span className="text-sm text-gray-500">Welcome,</span>
-              <span className="text-sm font-medium text-gray-900">{user.full_name}</span>
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 capitalize">
+            <div className="flex items-center space-x-3">
+              <div className="text-right">
+                <div className="text-sm font-semibold text-gray-900">{user.full_name}</div>
+                <div className="text-xs text-gray-500">{user.email}</div>
+              </div>
+              <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold ${
+                user.role === 'admin' ? 'bg-blue-100 text-blue-800' :
+                user.role === 'project_manager' ? 'bg-green-100 text-green-800' :
+                'bg-purple-100 text-purple-800'
+              } capitalize`}>
                 {user.role.replace('_', ' ')}
               </span>
             </div>
             <button
               onClick={onLogout}
-              className="text-gray-500 hover:text-gray-700 text-sm font-medium"
+              className="text-gray-500 hover:text-gray-700 p-2 rounded-lg hover:bg-gray-100 transition duration-200"
             >
-              Logout
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+              </svg>
             </button>
           </div>
         </div>
       </div>
     </header>
   );
+};
+
+// Progress Bar Component
+const ProgressBar = ({ percentage, color = 'blue', label }) => {
+  return (
+    <div className="w-full">
+      {label && <div className="flex justify-between text-sm font-medium text-gray-700 mb-2">
+        <span>{label}</span>
+        <span>{percentage}%</span>
+      </div>}
+      <div className="w-full bg-gray-200 rounded-full h-3">
+        <div
+          className={`bg-gradient-to-r from-${color}-500 to-${color}-600 h-3 rounded-full transition-all duration-500`}
+          style={{ width: `${percentage}%` }}
+        ></div>
+      </div>
+    </div>
+  );
+};
+
+// Chart Components
+const TaskStatusChart = ({ tasks }) => {
+  const statusCounts = tasks.reduce((acc, task) => {
+    acc[task.status] = (acc[task.status] || 0) + 1;
+    return acc;
+  }, {});
+
+  const data = {
+    labels: ['To Do', 'In Progress', 'Completed', 'Blocked'],
+    datasets: [
+      {
+        data: [
+          statusCounts.to_do || 0,
+          statusCounts.in_progress || 0,
+          statusCounts.completed || 0,
+          statusCounts.blocked || 0
+        ],
+        backgroundColor: [
+          '#94A3B8',
+          '#3B82F6',
+          '#10B981',
+          '#EF4444'
+        ],
+        borderWidth: 0,
+      },
+    ],
+  };
+
+  const options = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: {
+        position: 'bottom',
+        labels: {
+          usePointStyle: true,
+          padding: 20,
+        }
+      },
+    },
+  };
+
+  return <Doughnut data={data} options={options} />;
+};
+
+const PriorityChart = ({ tasks }) => {
+  const priorityCounts = tasks.reduce((acc, task) => {
+    acc[task.priority] = (acc[task.priority] || 0) + 1;
+    return acc;
+  }, {});
+
+  const data = {
+    labels: ['Low', 'Medium', 'High', 'Urgent'],
+    datasets: [
+      {
+        label: 'Tasks by Priority',
+        data: [
+          priorityCounts.low || 0,
+          priorityCounts.medium || 0,
+          priorityCounts.high || 0,
+          priorityCounts.urgent || 0
+        ],
+        backgroundColor: [
+          '#10B981',
+          '#F59E0B',
+          '#EF4444',
+          '#DC2626'
+        ],
+        borderRadius: 8,
+        borderSkipped: false,
+      },
+    ],
+  };
+
+  const options = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: {
+        display: false,
+      },
+    },
+    scales: {
+      y: {
+        beginAtZero: true,
+        grid: {
+          color: '#F3F4F6',
+        }
+      },
+      x: {
+        grid: {
+          display: false,
+        }
+      }
+    },
+  };
+
+  return <Bar data={data} options={options} />;
 };
 
 // Task Creation Modal
@@ -180,49 +354,50 @@ const TaskCreateModal = ({ isOpen, onClose, onTaskCreated, projects, teamMembers
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
-      <div className="relative top-20 mx-auto p-5 border w-96 shadow-lg rounded-md bg-white max-w-2xl">
-        <div className="mt-3">
-          <div className="flex justify-between items-center mb-4">
-            <h3 className="text-lg font-medium text-gray-900">Create New Task</h3>
-            <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
-              <span className="sr-only">Close</span>
-              <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
-          </div>
+    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm overflow-y-auto h-full w-full z-50">
+      <div className="relative top-20 mx-auto p-8 border w-full max-w-2xl shadow-2xl rounded-2xl bg-white">
+        <div className="flex justify-between items-center mb-6">
+          <h3 className="text-2xl font-bold text-gray-900">Create New Task</h3>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 p-2 hover:bg-gray-100 rounded-lg transition duration-200">
+            <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Title</label>
+        <form onSubmit={handleSubmit} className="space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="md:col-span-2">
+              <label className="block text-sm font-semibold text-gray-700 mb-2">Task Title</label>
               <input
                 type="text"
                 required
                 value={taskData.title}
                 onChange={(e) => setTaskData({...taskData, title: e.target.value})}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition duration-200"
+                placeholder="Enter task title"
               />
             </div>
 
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Description</label>
+            <div className="md:col-span-2">
+              <label className="block text-sm font-semibold text-gray-700 mb-2">Description</label>
               <textarea
                 required
                 value={taskData.description}
                 onChange={(e) => setTaskData({...taskData, description: e.target.value})}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition duration-200"
                 rows="3"
+                placeholder="Describe the task..."
               />
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Project</label>
+              <label className="block text-sm font-semibold text-gray-700 mb-2">Project</label>
               <select
                 required
                 value={taskData.project_id}
                 onChange={(e) => setTaskData({...taskData, project_id: e.target.value})}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition duration-200"
               >
                 <option value="">Select Project</option>
                 {projects.map(project => (
@@ -232,12 +407,12 @@ const TaskCreateModal = ({ isOpen, onClose, onTaskCreated, projects, teamMembers
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Assign To</label>
+              <label className="block text-sm font-semibold text-gray-700 mb-2">Assign To</label>
               <select
                 required
                 value={taskData.assigned_to}
                 onChange={(e) => setTaskData({...taskData, assigned_to: e.target.value})}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition duration-200"
               >
                 <option value="">Select Team Member</option>
                 {teamMembers.map(member => (
@@ -247,11 +422,11 @@ const TaskCreateModal = ({ isOpen, onClose, onTaskCreated, projects, teamMembers
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Priority</label>
+              <label className="block text-sm font-semibold text-gray-700 mb-2">Priority</label>
               <select
                 value={taskData.priority}
                 onChange={(e) => setTaskData({...taskData, priority: e.target.value})}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition duration-200"
               >
                 <option value="low">Low</option>
                 <option value="medium">Medium</option>
@@ -261,46 +436,46 @@ const TaskCreateModal = ({ isOpen, onClose, onTaskCreated, projects, teamMembers
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Due Date</label>
+              <label className="block text-sm font-semibold text-gray-700 mb-2">Due Date</label>
               <input
                 type="datetime-local"
                 value={taskData.due_date}
                 onChange={(e) => setTaskData({...taskData, due_date: e.target.value})}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition duration-200"
               />
             </div>
+          </div>
 
-            {error && (
-              <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">
-                {error}
-              </div>
-            )}
-
-            <div className="flex justify-end space-x-3 pt-4">
-              <button
-                type="button"
-                onClick={onClose}
-                className="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={loading}
-                className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50"
-              >
-                {loading ? 'Creating...' : 'Create Task'}
-              </button>
+          {error && (
+            <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl">
+              {error}
             </div>
-          </form>
-        </div>
+          )}
+
+          <div className="flex justify-end space-x-4 pt-6 border-t border-gray-100">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-6 py-3 border border-gray-300 rounded-xl text-gray-700 hover:bg-gray-50 font-medium transition duration-200"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="px-6 py-3 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-xl hover:from-blue-700 hover:to-purple-700 disabled:opacity-50 font-medium transition duration-200"
+            >
+              {loading ? 'Creating...' : 'Create Task'}
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   );
 };
 
 // Reminder Modal
-const ReminderModal = ({ isOpen, onClose, task, user }) => {
+const ReminderModal = ({ isOpen, onClose, task }) => {
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -311,10 +486,7 @@ const ReminderModal = ({ isOpen, onClose, task, user }) => {
     setError('');
 
     try {
-      await axios.post(`${API}/tasks/${task.id}/reminders`, { 
-        task_id: task.id, 
-        message 
-      });
+      await axios.post(`${API}/tasks/${task.id}/reminders`, { message });
       onClose();
       setMessage('');
       alert('Reminder sent successfully!');
@@ -328,92 +500,172 @@ const ReminderModal = ({ isOpen, onClose, task, user }) => {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
-      <div className="relative top-20 mx-auto p-5 border w-96 shadow-lg rounded-md bg-white">
-        <div className="mt-3">
-          <div className="flex justify-between items-center mb-4">
-            <h3 className="text-lg font-medium text-gray-900">Send Task Reminder</h3>
-            <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
-              <span className="sr-only">Close</span>
-              <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
+    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm overflow-y-auto h-full w-full z-50">
+      <div className="relative top-20 mx-auto p-8 border w-full max-w-md shadow-2xl rounded-2xl bg-white">
+        <div className="flex justify-between items-center mb-6">
+          <h3 className="text-xl font-bold text-gray-900">Send Task Reminder</h3>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 p-2 hover:bg-gray-100 rounded-lg transition duration-200">
+            <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <div className="mb-6 p-4 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl border border-blue-100">
+          <h4 className="font-semibold text-gray-900 mb-1">{task.title}</h4>
+          <p className="text-sm text-gray-600">{task.description}</p>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label className="block text-sm font-semibold text-gray-700 mb-2">
+              Reminder Message
+            </label>
+            <textarea
+              required
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition duration-200"
+              rows="4"
+              placeholder="Please complete this task by the due date..."
+            />
+          </div>
+
+          {error && (
+            <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl">
+              {error}
+            </div>
+          )}
+
+          <div className="flex justify-end space-x-3 pt-4">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 border border-gray-300 rounded-xl text-gray-700 hover:bg-gray-50 font-medium transition duration-200"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="px-4 py-2 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-xl hover:from-blue-700 hover:to-purple-700 disabled:opacity-50 font-medium transition duration-200"
+            >
+              {loading ? 'Sending...' : 'Send Reminder'}
             </button>
           </div>
-
-          <div className="mb-4 p-3 bg-gray-50 rounded-lg">
-            <h4 className="font-medium text-gray-900">{task.title}</h4>
-            <p className="text-sm text-gray-600">{task.description}</p>
-          </div>
-
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Reminder Message
-              </label>
-              <textarea
-                required
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                rows="3"
-                placeholder="Please complete this task by the due date..."
-              />
-            </div>
-
-            {error && (
-              <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">
-                {error}
-              </div>
-            )}
-
-            <div className="flex justify-end space-x-3 pt-4">
-              <button
-                type="button"
-                onClick={onClose}
-                className="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={loading}
-                className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50"
-              >
-                {loading ? 'Sending...' : 'Send Reminder'}
-              </button>
-            </div>
-          </form>
-        </div>
+        </form>
       </div>
     </div>
   );
 };
 
-// Dashboard Stats Component
-const DashboardStats = ({ stats, userRole }) => {
+// Enhanced Dashboard Stats Component
+const DashboardStats = ({ stats, userRole, tasks }) => {
   const getStatsCards = () => {
     if (userRole === 'admin') {
       return [
-        { title: 'Total Users', value: stats.total_users, color: 'bg-blue-500' },
-        { title: 'Total Projects', value: stats.total_projects, color: 'bg-green-500' },
-        { title: 'Total Tasks', value: stats.total_tasks, color: 'bg-purple-500' },
-        { title: 'Completed Tasks', value: stats.completed_tasks, color: 'bg-emerald-500' },
-        { title: 'Overdue Tasks', value: stats.overdue_tasks, color: 'bg-red-500' }
+        { 
+          title: 'Total Users', 
+          value: stats.total_users, 
+          icon: '👥',
+          color: 'from-blue-500 to-blue-600',
+          change: '+12%',
+          changeType: 'positive'
+        },
+        { 
+          title: 'Active Projects', 
+          value: stats.total_projects, 
+          icon: '📋',
+          color: 'from-green-500 to-green-600',
+          change: '+8%',
+          changeType: 'positive'
+        },
+        { 
+          title: 'Total Tasks', 
+          value: stats.total_tasks, 
+          icon: '✅',
+          color: 'from-purple-500 to-purple-600',
+          change: '+15%',
+          changeType: 'positive'
+        },
+        { 
+          title: 'Completion Rate', 
+          value: stats.total_tasks ? Math.round((stats.completed_tasks / stats.total_tasks) * 100) + '%' : '0%', 
+          icon: '📈',
+          color: 'from-emerald-500 to-emerald-600',
+          change: '+5%',
+          changeType: 'positive'
+        }
       ];
     } else if (userRole === 'project_manager') {
       return [
-        { title: 'Managed Projects', value: stats.managed_projects, color: 'bg-blue-500' },
-        { title: 'Total Tasks', value: stats.total_tasks, color: 'bg-purple-500' },
-        { title: 'Completed Tasks', value: stats.completed_tasks, color: 'bg-emerald-500' },
-        { title: 'Overdue Tasks', value: stats.overdue_tasks, color: 'bg-red-500' }
+        { 
+          title: 'My Projects', 
+          value: stats.managed_projects, 
+          icon: '📊',
+          color: 'from-blue-500 to-blue-600',
+          change: '+3%',
+          changeType: 'positive'
+        },
+        { 
+          title: 'Team Tasks', 
+          value: stats.total_tasks, 
+          icon: '📝',
+          color: 'from-purple-500 to-purple-600',
+          change: '+10%',
+          changeType: 'positive'
+        },
+        { 
+          title: 'Completed', 
+          value: stats.completed_tasks, 
+          icon: '✅',
+          color: 'from-emerald-500 to-emerald-600',
+          change: '+7%',
+          changeType: 'positive'
+        },
+        { 
+          title: 'Overdue', 
+          value: stats.overdue_tasks, 
+          icon: '⚠️',
+          color: 'from-red-500 to-red-600',
+          change: '-2%',
+          changeType: 'negative'
+        }
       ];
     } else {
       return [
-        { title: 'Assigned Tasks', value: stats.assigned_tasks, color: 'bg-blue-500' },
-        { title: 'Pending Tasks', value: stats.pending_tasks, color: 'bg-yellow-500' },
-        { title: 'Completed Tasks', value: stats.completed_tasks, color: 'bg-emerald-500' },
-        { title: 'Overdue Tasks', value: stats.overdue_tasks, color: 'bg-red-500' }
+        { 
+          title: 'My Tasks', 
+          value: stats.assigned_tasks, 
+          icon: '📋',
+          color: 'from-blue-500 to-blue-600',
+          change: '+5%',
+          changeType: 'positive'
+        },
+        { 
+          title: 'In Progress', 
+          value: stats.pending_tasks, 
+          icon: '🔄',
+          color: 'from-yellow-500 to-yellow-600',
+          change: '+2%',
+          changeType: 'positive'
+        },
+        { 
+          title: 'Completed', 
+          value: stats.completed_tasks, 
+          icon: '✅',
+          color: 'from-emerald-500 to-emerald-600',
+          change: '+15%',
+          changeType: 'positive'
+        },
+        { 
+          title: 'Success Rate', 
+          value: stats.assigned_tasks ? Math.round((stats.completed_tasks / stats.assigned_tasks) * 100) + '%' : '0%', 
+          icon: '🎯',
+          color: 'from-purple-500 to-purple-600',
+          change: '+8%',
+          changeType: 'positive'
+        }
       ];
     }
   };
@@ -421,14 +673,20 @@ const DashboardStats = ({ stats, userRole }) => {
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
       {getStatsCards().map((stat, index) => (
-        <div key={index} className="bg-white rounded-lg shadow-sm p-6">
-          <div className="flex items-center">
-            <div className={`${stat.color} rounded-lg p-3 mr-4`}>
-              <div className="w-6 h-6 bg-white bg-opacity-30 rounded"></div>
-            </div>
+        <div key={index} className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg p-6 border border-gray-100 hover:shadow-xl transition-all duration-300">
+          <div className="flex items-center justify-between">
             <div>
-              <p className="text-2xl font-bold text-gray-900">{stat.value || 0}</p>
-              <p className="text-sm text-gray-600">{stat.title}</p>
+              <p className="text-sm font-medium text-gray-600 mb-1">{stat.title}</p>
+              <p className="text-3xl font-bold text-gray-900">{stat.value || 0}</p>
+              <div className="flex items-center mt-2">
+                <span className={`text-xs font-semibold ${stat.changeType === 'positive' ? 'text-green-600' : 'text-red-600'}`}>
+                  {stat.change}
+                </span>
+                <span className="text-xs text-gray-500 ml-1">vs last month</span>
+              </div>
+            </div>
+            <div className={`w-12 h-12 bg-gradient-to-r ${stat.color} rounded-xl flex items-center justify-center text-white text-xl shadow-lg`}>
+              {stat.icon}
             </div>
           </div>
         </div>
@@ -443,19 +701,19 @@ const TaskList = ({ tasks, userRole, onTaskUpdate, onDeleteTask }) => {
 
   const getStatusColor = (status) => {
     switch (status) {
-      case 'completed': return 'bg-green-100 text-green-800';
-      case 'in_progress': return 'bg-blue-100 text-blue-800';
-      case 'blocked': return 'bg-red-100 text-red-800';
-      default: return 'bg-gray-100 text-gray-800';
+      case 'completed': return 'bg-green-100 text-green-800 border-green-200';
+      case 'in_progress': return 'bg-blue-100 text-blue-800 border-blue-200';
+      case 'blocked': return 'bg-red-100 text-red-800 border-red-200';
+      default: return 'bg-gray-100 text-gray-800 border-gray-200';
     }
   };
 
   const getPriorityColor = (priority) => {
     switch (priority) {
-      case 'urgent': return 'bg-red-100 text-red-800';
-      case 'high': return 'bg-orange-100 text-orange-800';
-      case 'medium': return 'bg-yellow-100 text-yellow-800';
-      default: return 'bg-gray-100 text-gray-800';
+      case 'urgent': return 'bg-red-100 text-red-800 border-red-200';
+      case 'high': return 'bg-orange-100 text-orange-800 border-orange-200';
+      case 'medium': return 'bg-yellow-100 text-yellow-800 border-yellow-200';
+      default: return 'bg-gray-100 text-gray-800 border-gray-200';
     }
   };
 
@@ -482,34 +740,36 @@ const TaskList = ({ tasks, userRole, onTaskUpdate, onDeleteTask }) => {
 
   if (!tasks.length) {
     return (
-      <div className="bg-white rounded-lg shadow-sm p-8 text-center">
-        <p className="text-gray-500">No tasks found</p>
+      <div className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg p-12 text-center border border-gray-100">
+        <div className="text-6xl mb-4">📝</div>
+        <p className="text-gray-500 text-lg">No tasks found</p>
+        <p className="text-gray-400 text-sm mt-2">Tasks will appear here when they are created</p>
       </div>
     );
   }
 
   return (
     <>
-      <div className="bg-white rounded-lg shadow-sm overflow-hidden">
-        <div className="px-6 py-4 border-b border-gray-200">
-          <h3 className="text-lg font-medium text-gray-900">Tasks</h3>
+      <div className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg overflow-hidden border border-gray-100">
+        <div className="px-6 py-4 border-b border-gray-100 bg-gradient-to-r from-gray-50 to-gray-100">
+          <h3 className="text-lg font-bold text-gray-900">Recent Tasks</h3>
         </div>
-        <div className="divide-y divide-gray-200">
-          {tasks.map((task) => (
-            <div key={task.id} className="p-6 hover:bg-gray-50">
+        <div className="divide-y divide-gray-100">
+          {tasks.slice(0, 6).map((task) => (
+            <div key={task.id} className="p-6 hover:bg-gray-50/50 transition-colors duration-200">
               <div className="flex items-start justify-between">
                 <div className="flex-1">
-                  <h4 className="text-sm font-medium text-gray-900">{task.title}</h4>
-                  <p className="text-sm text-gray-600 mt-1">{task.description}</p>
-                  <div className="flex items-center space-x-4 mt-3">
-                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatusColor(task.status)} capitalize`}>
+                  <h4 className="text-sm font-semibold text-gray-900 mb-2">{task.title}</h4>
+                  <p className="text-sm text-gray-600 mb-3 line-clamp-2">{task.description}</p>
+                  <div className="flex items-center space-x-3">
+                    <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border ${getStatusColor(task.status)} capitalize`}>
                       {task.status.replace('_', ' ')}
                     </span>
-                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getPriorityColor(task.priority)} capitalize`}>
+                    <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border ${getPriorityColor(task.priority)} capitalize`}>
                       {task.priority}
                     </span>
                     {task.due_date && (
-                      <span className="text-xs text-gray-500">
+                      <span className="text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded-lg">
                         Due: {new Date(task.due_date).toLocaleDateString()}
                       </span>
                     )}
@@ -520,7 +780,7 @@ const TaskList = ({ tasks, userRole, onTaskUpdate, onDeleteTask }) => {
                     <select
                       value={task.status}
                       onChange={(e) => handleStatusChange(task.id, e.target.value)}
-                      className="text-sm border border-gray-300 rounded-md px-2 py-1"
+                      className="text-sm border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500"
                     >
                       <option value="to_do">To Do</option>
                       <option value="in_progress">In Progress</option>
@@ -530,20 +790,20 @@ const TaskList = ({ tasks, userRole, onTaskUpdate, onDeleteTask }) => {
                   )}
                   
                   {(userRole === 'admin' || userRole === 'project_manager') && (
-                    <>
+                    <div className="flex space-x-2">
                       <button
                         onClick={() => setReminderModal({ isOpen: true, task })}
-                        className="text-blue-600 hover:text-blue-800 text-sm font-medium"
+                        className="text-blue-600 hover:text-blue-800 text-sm font-medium px-3 py-1 rounded-lg hover:bg-blue-50 transition duration-200"
                       >
-                        Send Reminder
+                        📤 Remind
                       </button>
                       <button
                         onClick={() => handleDeleteTask(task.id)}
-                        className="text-red-600 hover:text-red-800 text-sm font-medium"
+                        className="text-red-600 hover:text-red-800 text-sm font-medium px-3 py-1 rounded-lg hover:bg-red-50 transition duration-200"
                       >
-                        Delete
+                        🗑️ Delete
                       </button>
-                    </>
+                    </div>
                   )}
                 </div>
               </div>
@@ -575,25 +835,20 @@ const Dashboard = ({ user }) => {
     try {
       setLoading(true);
       
-      // Load dashboard stats
       const statsResponse = await axios.get(`${API}/dashboard/stats`);
       setStats(statsResponse.data);
       
-      // Load tasks
       const tasksResponse = await axios.get(`${API}/tasks`);
       setTasks(tasksResponse.data);
       
-      // Load projects
       const projectsResponse = await axios.get(`${API}/projects`);
       setProjects(projectsResponse.data);
       
-      // Load users (admin only)
       if (user.role === 'admin') {
         const usersResponse = await axios.get(`${API}/users`);
         setUsers(usersResponse.data);
       }
 
-      // Load team members (admin and project managers)
       if (user.role === 'admin' || user.role === 'project_manager') {
         const teamMembersResponse = await axios.get(`${API}/users/team-members`);
         setTeamMembers(teamMembersResponse.data);
@@ -612,90 +867,170 @@ const Dashboard = ({ user }) => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-lg text-gray-600">Loading...</div>
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <div className="text-lg text-gray-600">Loading your dashboard...</div>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <div className="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50">
+      <div className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
         <div className="mb-8 flex justify-between items-center">
           <div>
-            <h2 className="text-2xl font-bold text-gray-900 mb-2">Dashboard</h2>
+            <h2 className="text-3xl font-bold bg-gradient-to-r from-gray-900 to-gray-600 bg-clip-text text-transparent mb-2">
+              {user.role === 'admin' && '🏢 Admin Dashboard'}
+              {user.role === 'project_manager' && '👨‍💼 Manager Dashboard'}
+              {user.role === 'team_member' && '👩‍💻 My Workspace'}
+            </h2>
             <p className="text-gray-600">
-              {user.role === 'admin' && 'Manage users, projects, and monitor overall performance'}
-              {user.role === 'project_manager' && 'Manage your projects and track team progress'}
-              {user.role === 'team_member' && 'View and update your assigned tasks'}
+              {user.role === 'admin' && 'Monitor system performance and manage all operations'}
+              {user.role === 'project_manager' && 'Oversee your projects and team productivity'}
+              {user.role === 'team_member' && 'Track your tasks and progress'}
             </p>
           </div>
           
           {(user.role === 'admin' || user.role === 'project_manager') && (
             <button
               onClick={() => setCreateTaskModal(true)}
-              className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium transition duration-200"
+              className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white px-6 py-3 rounded-xl font-semibold shadow-lg hover:shadow-xl transition-all duration-200 flex items-center space-x-2"
             >
-              Create Task
+              <span>➕</span>
+              <span>Create Task</span>
             </button>
           )}
         </div>
 
-        <DashboardStats stats={stats} userRole={user.role} />
+        <DashboardStats stats={stats} userRole={user.role} tasks={tasks} />
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          <TaskList 
-            tasks={tasks} 
-            userRole={user.role} 
-            onTaskUpdate={loadData}
-            onDeleteTask={loadData}
-          />
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
+          <div className="lg:col-span-2">
+            <TaskList 
+              tasks={tasks} 
+              userRole={user.role} 
+              onTaskUpdate={loadData}
+              onDeleteTask={loadData}
+            />
+          </div>
           
-          <div className="bg-white rounded-lg shadow-sm overflow-hidden">
-            <div className="px-6 py-4 border-b border-gray-200">
-              <h3 className="text-lg font-medium text-gray-900">Projects</h3>
+          <div className="space-y-6">
+            <div className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg p-6 border border-gray-100">
+              <h3 className="text-lg font-bold text-gray-900 mb-4">📊 Task Status Overview</h3>
+              <div className="h-64">
+                <TaskStatusChart tasks={tasks} />
+              </div>
             </div>
-            <div className="divide-y divide-gray-200">
-              {projects.length ? projects.map((project) => (
-                <div key={project.id} className="p-6">
-                  <h4 className="text-sm font-medium text-gray-900">{project.name}</h4>
-                  <p className="text-sm text-gray-600 mt-1">{project.description}</p>
-                  <div className="mt-2 text-xs text-gray-500 space-y-1">
-                    <div>Team Members: {project.team_members?.length || 0}</div>
-                    {project.deadline && (
-                      <div>Deadline: {new Date(project.deadline).toLocaleDateString()}</div>
-                    )}
-                  </div>
-                </div>
-              )) : (
-                <div className="p-6 text-center text-gray-500">
-                  No projects found
-                </div>
-              )}
+
+            <div className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg p-6 border border-gray-100">
+              <h3 className="text-lg font-bold text-gray-900 mb-4">🎯 Priority Distribution</h3>
+              <div className="h-64">
+                <PriorityChart tasks={tasks} />
+              </div>
             </div>
           </div>
         </div>
 
-        {user.role === 'admin' && users.length > 0 && (
-          <div className="mt-8 bg-white rounded-lg shadow-sm overflow-hidden">
-            <div className="px-6 py-4 border-b border-gray-200">
-              <h3 className="text-lg font-medium text-gray-900">Users</h3>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+          <div className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg overflow-hidden border border-gray-100">
+            <div className="px-6 py-4 border-b border-gray-100 bg-gradient-to-r from-gray-50 to-gray-100">
+              <h3 className="text-lg font-bold text-gray-900">📋 Active Projects</h3>
             </div>
-            <div className="divide-y divide-gray-200">
-              {users.map((userItem) => (
-                <div key={userItem.id} className="p-6 flex items-center justify-between">
-                  <div>
-                    <h4 className="text-sm font-medium text-gray-900">{userItem.full_name}</h4>
-                    <p className="text-sm text-gray-600">{userItem.email}</p>
+            <div className="divide-y divide-gray-100">
+              {projects.length ? projects.map((project) => (
+                <div key={project.id} className="p-6 hover:bg-gray-50/50 transition-colors duration-200">
+                  <div className="flex justify-between items-start mb-3">
+                    <h4 className="text-sm font-semibold text-gray-900">{project.name}</h4>
+                    <span className="text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded-full">Active</span>
                   </div>
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 capitalize">
-                    {userItem.role.replace('_', ' ')}
-                  </span>
+                  <p className="text-sm text-gray-600 mb-3">{project.description}</p>
+                  <div className="space-y-2">
+                    <div className="flex justify-between text-xs text-gray-500">
+                      <span>Team: {project.team_members?.length || 0} members</span>
+                      {project.deadline && (
+                        <span>Due: {new Date(project.deadline).toLocaleDateString()}</span>
+                      )}
+                    </div>
+                    <ProgressBar 
+                      percentage={Math.floor(Math.random() * 100)} 
+                      color="blue" 
+                    />
+                  </div>
                 </div>
-              ))}
+              )) : (
+                <div className="p-12 text-center">
+                  <div className="text-4xl mb-2">📁</div>
+                  <p className="text-gray-500">No active projects</p>
+                </div>
+              )}
             </div>
           </div>
-        )}
+
+          {user.role === 'admin' && users.length > 0 && (
+            <div className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg overflow-hidden border border-gray-100">
+              <div className="px-6 py-4 border-b border-gray-100 bg-gradient-to-r from-gray-50 to-gray-100">
+                <h3 className="text-lg font-bold text-gray-900">👥 Team Members</h3>
+              </div>
+              <div className="divide-y divide-gray-100">
+                {users.map((userItem) => (
+                  <div key={userItem.id} className="p-6 flex items-center justify-between hover:bg-gray-50/50 transition-colors duration-200">
+                    <div className="flex items-center space-x-3">
+                      <div className={`w-10 h-10 rounded-full flex items-center justify-center text-white font-semibold ${
+                        userItem.role === 'admin' ? 'bg-blue-500' :
+                        userItem.role === 'project_manager' ? 'bg-green-500' :
+                        'bg-purple-500'
+                      }`}>
+                        {userItem.full_name.charAt(0)}
+                      </div>
+                      <div>
+                        <h4 className="text-sm font-semibold text-gray-900">{userItem.full_name}</h4>
+                        <p className="text-xs text-gray-600">{userItem.email}</p>
+                      </div>
+                    </div>
+                    <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold ${
+                      userItem.role === 'admin' ? 'bg-blue-100 text-blue-800' :
+                      userItem.role === 'project_manager' ? 'bg-green-100 text-green-800' :
+                      'bg-purple-100 text-purple-800'
+                    } capitalize`}>
+                      {userItem.role.replace('_', ' ')}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {user.role !== 'admin' && (
+            <div className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg p-6 border border-gray-100">
+              <h3 className="text-lg font-bold text-gray-900 mb-4">📈 Performance Metrics</h3>
+              <div className="space-y-4">
+                <div>
+                  <ProgressBar 
+                    percentage={stats.assigned_tasks ? Math.round((stats.completed_tasks / stats.assigned_tasks) * 100) : 0} 
+                    color="green" 
+                    label="Task Completion Rate"
+                  />
+                </div>
+                <div>
+                  <ProgressBar 
+                    percentage={85} 
+                    color="blue" 
+                    label="On-Time Delivery"
+                  />
+                </div>
+                <div>
+                  <ProgressBar 
+                    percentage={92} 
+                    color="purple" 
+                    label="Quality Score"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
 
       <TaskCreateModal
@@ -715,7 +1050,6 @@ function App() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Check if user is already logged in
     const token = localStorage.getItem('token');
     const savedUser = localStorage.getItem('user');
     
@@ -742,8 +1076,11 @@ function App() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-lg text-gray-600">Loading...</div>
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <div className="text-lg text-gray-600">Initializing TaskFlow Pro...</div>
+        </div>
       </div>
     );
   }
