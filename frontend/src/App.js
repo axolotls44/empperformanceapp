@@ -2191,20 +2191,388 @@ const ProjectsView = ({ user }) => {
 };
 
 const TasksView = ({ user }) => {
+  const [tasks, setTasks] = useState([]);
+  const [projects, setProjects] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [activeTab, setActiveTab] = useState('tasks');
+  const [taskCreateModal, setTaskCreateModal] = useState(false);
+  const [reminderModal, setReminderModal] = useState({ isOpen: false, task: null });
+  const [teamMembers, setTeamMembers] = useState([]);
+
+  useEffect(() => {
+    fetchData();
+  }, []);
+
+  const fetchData = async () => {
+    setLoading(true);
+    try {
+      // Fetch tasks
+      const tasksResponse = await axios.get(`${API}/tasks`);
+      setTasks(tasksResponse.data);
+
+      // Fetch projects
+      const projectsResponse = await axios.get(`${API}/projects`);
+      setProjects(projectsResponse.data);
+
+      // Fetch team members if user can create tasks
+      if (user.role === 'admin' || user.role === 'project_manager') {
+        const teamResponse = await axios.get(`${API}/users/team-members`);
+        setTeamMembers(teamResponse.data);
+      }
+    } catch (error) {
+      setError('Failed to fetch data');
+      console.error('Error fetching data:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const getStatusColor = (status) => {
+    switch (status) {
+      case 'completed': return 'bg-green-100 text-green-800 border-green-200';
+      case 'in_progress': return 'bg-blue-100 text-blue-800 border-blue-200';
+      case 'blocked': return 'bg-red-100 text-red-800 border-red-200';
+      default: return 'bg-gray-100 text-gray-800 border-gray-200';
+    }
+  };
+
+  const getPriorityColor = (priority) => {
+    switch (priority) {
+      case 'urgent': return 'bg-red-500 text-white';
+      case 'high': return 'bg-orange-500 text-white';
+      case 'medium': return 'bg-yellow-500 text-white';
+      default: return 'bg-gray-500 text-white';
+    }
+  };
+
+  const handleStatusChange = async (taskId, newStatus) => {
+    try {
+      await axios.put(`${API}/tasks/${taskId}`, { status: newStatus });
+      fetchData(); // Refresh data
+    } catch (error) {
+      console.error('Error updating task status:', error);
+      alert('Failed to update task status');
+    }
+  };
+
+  const handleDeleteTask = async (taskId) => {
+    if (window.confirm('Are you sure you want to delete this task?')) {
+      try {
+        await axios.delete(`${API}/tasks/${taskId}`);
+        fetchData(); // Refresh data
+      } catch (error) {
+        console.error('Error deleting task:', error);
+        alert('Failed to delete task');
+      }
+    }
+  };
+
+  const getPageTitle = () => {
+    switch (user.role) {
+      case 'admin': return 'All Tasks & Projects';
+      case 'project_manager': return 'My Team Tasks & Projects';
+      default: return 'My Tasks';
+    }
+  };
+
+  const getPageDescription = () => {
+    switch (user.role) {
+      case 'admin': return 'Manage all tasks and projects across the organization';
+      case 'project_manager': return 'Manage tasks and projects for your team';
+      default: return 'View and update your assigned tasks';
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <p className="text-gray-600">Loading tasks and projects...</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50">
       <div className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
+        {/* Header */}
         <div className="mb-8">
-          <h2 className="text-3xl font-bold bg-gradient-to-r from-gray-900 to-gray-600 bg-clip-text text-transparent mb-2">
-            ✅ Tasks
-          </h2>
-          <p className="text-gray-600">View and manage your tasks</p>
+          <div className="flex justify-between items-start">
+            <div>
+              <h2 className="text-3xl font-bold bg-gradient-to-r from-gray-900 to-gray-600 bg-clip-text text-transparent mb-2">
+                ✅ {getPageTitle()}
+              </h2>
+              <p className="text-gray-600">{getPageDescription()}</p>
+            </div>
+            {(user.role === 'admin' || user.role === 'project_manager') && (
+              <button
+                onClick={() => setTaskCreateModal(true)}
+                className="px-6 py-3 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-xl hover:from-blue-700 hover:to-purple-700 font-semibold transition duration-200 shadow-lg hover:shadow-xl flex items-center space-x-2"
+              >
+                <span>➕</span>
+                <span>Create Task</span>
+              </button>
+            )}
+          </div>
         </div>
-        <div className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg p-12 text-center border border-gray-100">
-          <div className="text-6xl mb-4">📝</div>
-          <p className="text-gray-500 text-lg">Tasks view coming soon!</p>
-          <p className="text-gray-400 text-sm mt-2">Detailed task management interface will be available here</p>
+
+        {error && (
+          <div className="mb-6 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl">
+            ❌ {error}
+          </div>
+        )}
+
+        {/* Tabs */}
+        <div className="mb-8">
+          <div className="border-b border-gray-200">
+            <nav className="-mb-px flex space-x-8">
+              <button
+                onClick={() => setActiveTab('tasks')}
+                className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors duration-200 ${
+                  activeTab === 'tasks'
+                    ? 'border-blue-500 text-blue-600'
+                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                }`}
+              >
+                📝 Tasks ({tasks.length})
+              </button>
+              <button
+                onClick={() => setActiveTab('projects')}
+                className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors duration-200 ${
+                  activeTab === 'projects'
+                    ? 'border-blue-500 text-blue-600'
+                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                }`}
+              >
+                📁 Projects ({projects.length})
+              </button>
+            </nav>
+          </div>
         </div>
+
+        {/* Tasks Tab */}
+        {activeTab === 'tasks' && (
+          <div className="space-y-6">
+            {tasks.length === 0 ? (
+              <div className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg p-12 text-center border border-gray-100">
+                <div className="text-6xl mb-4">📝</div>
+                <p className="text-gray-500 text-lg">No tasks found</p>
+                <p className="text-gray-400 text-sm mt-2">
+                  {user.role === 'team_member' 
+                    ? 'Tasks assigned to you will appear here'
+                    : 'Create your first task to get started'
+                  }
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {tasks.map((task) => (
+                  <div key={task.id} className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg p-6 border border-gray-100 hover:shadow-xl transition-all duration-300">
+                    {/* Task Header */}
+                    <div className="flex justify-between items-start mb-4">
+                      <div className="flex-1">
+                        <h3 className="text-lg font-semibold text-gray-900 mb-2">{task.title}</h3>
+                        <p className="text-sm text-gray-600 line-clamp-2">{task.description}</p>
+                      </div>
+                      <div className="flex items-center space-x-1">
+                        <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold ${getPriorityColor(task.priority)}`}>
+                          {task.priority}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Task Status */}
+                    <div className="mb-4">
+                      <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border ${getStatusColor(task.status)} capitalize`}>
+                        {task.status.replace('_', ' ')}
+                      </span>
+                    </div>
+
+                    {/* Task Details */}
+                    <div className="space-y-2 mb-4">
+                      {task.due_date && (
+                        <div className="flex items-center text-sm text-gray-600">
+                          <span className="mr-2">📅</span>
+                          <span>Due: {new Date(task.due_date).toLocaleDateString()}</span>
+                        </div>
+                      )}
+                      <div className="flex items-center text-sm text-gray-600">
+                        <span className="mr-2">👤</span>
+                        <span>
+                          {user.role === 'team_member' && task.assigned_to === user.id 
+                            ? 'Assigned to me'
+                            : 'Assigned task'
+                          }
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Task Actions */}
+                    <div className="flex justify-between items-center">
+                      {/* Status Update for Team Members */}
+                      {user.role === 'team_member' && task.assigned_to === user.id && task.status !== 'completed' && (
+                        <select
+                          value={task.status}
+                          onChange={(e) => handleStatusChange(task.id, e.target.value)}
+                          className="text-sm border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 bg-white"
+                        >
+                          <option value="to_do">To Do</option>
+                          <option value="in_progress">In Progress</option>
+                          <option value="completed">Completed</option>
+                          <option value="blocked">Blocked</option>
+                        </select>
+                      )}
+                      
+                      {/* Manager/Admin Actions */}
+                      {(user.role === 'admin' || user.role === 'project_manager') && (
+                        <div className="flex space-x-2">
+                          <button
+                            onClick={() => setReminderModal({ isOpen: true, task })}
+                            className="text-blue-600 hover:text-blue-800 text-sm font-medium px-3 py-1 rounded-lg hover:bg-blue-50 transition duration-200"
+                          >
+                            📤 Remind
+                          </button>
+                          <button
+                            onClick={() => handleDeleteTask(task.id)}
+                            className="text-red-600 hover:text-red-800 text-sm font-medium px-3 py-1 rounded-lg hover:bg-red-50 transition duration-200"
+                          >
+                            🗑️ Delete
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Projects Tab */}
+        {activeTab === 'projects' && (
+          <div className="space-y-6">
+            {projects.length === 0 ? (
+              <div className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg p-12 text-center border border-gray-100">
+                <div className="text-6xl mb-4">📁</div>
+                <p className="text-gray-500 text-lg">No projects found</p>
+                <p className="text-gray-400 text-sm mt-2">
+                  {user.role === 'team_member' 
+                    ? 'Projects you\'re part of will appear here'
+                    : 'Create your first project to get started'
+                  }
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {projects.map((project) => (
+                  <div key={project.id} className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg p-6 border border-gray-100 hover:shadow-xl transition-all duration-300">
+                    {/* Project Header */}
+                    <div className="mb-4">
+                      <h3 className="text-lg font-semibold text-gray-900 mb-2">{project.name}</h3>
+                      <p className="text-sm text-gray-600 line-clamp-2">{project.description}</p>
+                    </div>
+
+                    {/* Project Stats */}
+                    <div className="grid grid-cols-2 gap-4 mb-4">
+                      <div className="text-center">
+                        <div className="text-2xl font-bold text-blue-600">{project.task_count || 0}</div>
+                        <div className="text-xs text-gray-500">Total Tasks</div>
+                      </div>
+                      <div className="text-center">
+                        <div className="text-2xl font-bold text-green-600">{project.completed_tasks || 0}</div>
+                        <div className="text-xs text-gray-500">Completed</div>
+                      </div>
+                    </div>
+
+                    {/* Progress Bar */}
+                    <div className="mb-4">
+                      <div className="flex justify-between text-sm text-gray-600 mb-1">
+                        <span>Progress</span>
+                        <span>
+                          {project.task_count > 0 
+                            ? Math.round((project.completed_tasks / project.task_count) * 100)
+                            : 0
+                          }%
+                        </span>
+                      </div>
+                      <div className="w-full bg-gray-200 rounded-full h-2">
+                        <div 
+                          className="bg-gradient-to-r from-blue-500 to-green-500 h-2 rounded-full transition-all duration-300"
+                          style={{ 
+                            width: `${project.task_count > 0 
+                              ? (project.completed_tasks / project.task_count) * 100 
+                              : 0
+                            }%` 
+                          }}
+                        ></div>
+                      </div>
+                    </div>
+
+                    {/* Project Details */}
+                    <div className="space-y-2 mb-4">
+                      <div className="flex items-center text-sm text-gray-600">
+                        <span className="mr-2">👤</span>
+                        <span>Manager: {project.manager_name}</span>
+                      </div>
+                      {project.deadline && (
+                        <div className="flex items-center text-sm text-gray-600">
+                          <span className="mr-2">📅</span>
+                          <span>Due: {new Date(project.deadline).toLocaleDateString()}</span>
+                        </div>
+                      )}
+                      <div className="flex items-center text-sm text-gray-600">
+                        <span className="mr-2">👥</span>
+                        <span>Team: {project.team_member_names?.length || 0} members</span>
+                      </div>
+                    </div>
+
+                    {/* Project Status */}
+                    <div className="flex justify-between items-center">
+                      <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold ${
+                        project.task_count === 0 ? 'bg-gray-100 text-gray-800' :
+                        project.completed_tasks === project.task_count ? 'bg-green-100 text-green-800' :
+                        project.completed_tasks > 0 ? 'bg-blue-100 text-blue-800' :
+                        'bg-yellow-100 text-yellow-800'
+                      }`}>
+                        {project.task_count === 0 ? 'No Tasks' :
+                         project.completed_tasks === project.task_count ? 'Completed' :
+                         project.completed_tasks > 0 ? 'In Progress' :
+                         'Not Started'
+                        }
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Task Creation Modal */}
+        {taskCreateModal && (
+          <TaskCreateModal
+            isOpen={taskCreateModal}
+            onClose={() => setTaskCreateModal(false)}
+            onTaskCreated={() => {
+              fetchData();
+              setTaskCreateModal(false);
+            }}
+            projects={projects}
+            teamMembers={teamMembers}
+          />
+        )}
+
+        {/* Reminder Modal */}
+        {reminderModal.isOpen && (
+          <ReminderModal
+            isOpen={reminderModal.isOpen}
+            onClose={() => setReminderModal({ isOpen: false, task: null })}
+            task={reminderModal.task}
+          />
+        )}
       </div>
     </div>
   );
