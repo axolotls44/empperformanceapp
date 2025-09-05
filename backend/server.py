@@ -927,7 +927,7 @@ Please check TaskFlow Pro for updates! 📱✅"""
         }
         
         payload = {
-            "model": "gpt-4",
+            "model": "gpt-3.5-turbo",
             "messages": [
                 {
                     "role": "system", 
