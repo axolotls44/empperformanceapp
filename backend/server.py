@@ -1240,6 +1240,123 @@ async def send_task_reminder(
     await db.task_reminders.insert_one(reminder.dict())
     return reminder
 
+# Email Service Settings Routes
+@api_router.get("/settings/email-service", response_model=EmailServiceResponse)
+async def get_email_service_settings(
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """Get current email service configuration (Admin only)"""
+    
+    # Check configuration status
+    openai_configured = bool(os.environ.get('EMERGENT_LLM_KEY'))
+    mailchimp_configured = bool(MAILCHIMP_API_KEY and MAILCHIMP_FROM_EMAIL)
+    
+    # Test Mailchimp connection if configured
+    mailchimp_status = None
+    if mailchimp_service:
+        try:
+            connection_test = await mailchimp_service.test_connection()
+            mailchimp_status = "connected" if connection_test else "disconnected"
+        except Exception as e:
+            mailchimp_status = f"error: {str(e)}"
+    else:
+        mailchimp_status = "not_configured"
+    
+    return EmailServiceResponse(
+        current_provider=EMAIL_SERVICE_PROVIDER,
+        mailchimp_configured=mailchimp_configured,
+        openai_configured=openai_configured,
+        mailchimp_connection_status=mailchimp_status
+    )
+
+@api_router.post("/settings/email-service", response_model=EmailServiceResponse)
+async def update_email_service_settings(
+    settings: EmailServiceSettings,
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """Update email service configuration (Admin only)"""
+    
+    global EMAIL_SERVICE_PROVIDER, mailchimp_service, MAILCHIMP_API_KEY, MAILCHIMP_FROM_EMAIL, MAILCHIMP_FROM_NAME
+    
+    try:
+        # Update environment variables
+        if settings.openai_api_key is not None:
+            os.environ['EMERGENT_LLM_KEY'] = settings.openai_api_key
+        
+        if settings.mailchimp_api_key is not None:
+            os.environ['MAILCHIMP_API_KEY'] = settings.mailchimp_api_key
+            MAILCHIMP_API_KEY = settings.mailchimp_api_key
+        
+        if settings.mailchimp_from_email is not None:
+            os.environ['MAILCHIMP_FROM_EMAIL'] = settings.mailchimp_from_email
+            MAILCHIMP_FROM_EMAIL = settings.mailchimp_from_email
+        
+        if settings.mailchimp_from_name is not None:
+            os.environ['MAILCHIMP_FROM_NAME'] = settings.mailchimp_from_name
+            MAILCHIMP_FROM_NAME = settings.mailchimp_from_name
+        
+        # Update email service provider
+        os.environ['EMAIL_SERVICE_PROVIDER'] = settings.provider
+        EMAIL_SERVICE_PROVIDER = settings.provider
+        
+        # Reinitialize Mailchimp service if needed
+        if settings.provider == "mailchimp" and MAILCHIMP_API_KEY and MAILCHIMP_FROM_EMAIL:
+            mailchimp_service = MailchimpEmailService(
+                api_key=MAILCHIMP_API_KEY,
+                from_email=MAILCHIMP_FROM_EMAIL,
+                from_name=MAILCHIMP_FROM_NAME
+            )
+        
+        # Return updated status
+        return await get_email_service_settings(current_user)
+        
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to update email service settings: {str(e)}"
+        )
+
+@api_router.post("/settings/email-service/test")
+async def test_email_service(
+    current_user: dict = Depends(require_role([UserRole.ADMIN]))
+):
+    """Test current email service configuration"""
+    
+    try:
+        # Test email by sending to admin's email
+        test_subject = "TaskFlow Pro Email Service Test"
+        test_message = f"This is a test email sent at {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')} to verify your email service configuration."
+        
+        result = await send_email_notification(
+            to_email=current_user["email"],
+            subject=test_subject,
+            message=test_message,
+            task_details={
+                "title": "Email Service Test",
+                "description": "Testing email service configuration",
+                "priority": "medium"
+            }
+        )
+        
+        if result:
+            return {
+                "success": True,
+                "message": f"Test email sent successfully to {current_user['email']} using {EMAIL_SERVICE_PROVIDER} service",
+                "provider": EMAIL_SERVICE_PROVIDER
+            }
+        else:
+            return {
+                "success": False,
+                "message": f"Failed to send test email using {EMAIL_SERVICE_PROVIDER} service",
+                "provider": EMAIL_SERVICE_PROVIDER
+            }
+            
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Email service test failed: {str(e)}"
+        )
+
 @api_router.get("/tasks/{task_id}/reminders", response_model=List[TaskReminder])
 async def get_task_reminders(
     task_id: str,
