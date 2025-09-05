@@ -159,7 +159,8 @@ const Navigation = ({ user, currentView, onViewChange }) => {
         { id: 'users', name: 'Users', icon: '👥' },
         { id: 'projects', name: 'Projects', icon: '📁' },
         { id: 'tasks', name: 'Tasks', icon: '✅' },
-        { id: 'analytics', name: 'Analytics', icon: '📊' }
+        { id: 'analytics', name: 'Analytics', icon: '📊' },
+        { id: 'settings', name: 'Settings', icon: '⚙️' }
       ];
     } else if (user.role === 'project_manager') {
       return [
