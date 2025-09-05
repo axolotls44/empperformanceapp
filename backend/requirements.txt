@@ -26,3 +26,5 @@ typer>=0.9.0
 bcrypt>=4.0.0
 openai>=1.0.0
 aiohttp>=3.8.0
+mailchimp-transactional==1.0.56
+tenacity==8.2.3
