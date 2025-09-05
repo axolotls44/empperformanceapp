@@ -585,6 +585,17 @@ test_plan:
   test_priority: "high_first"
 
 agent_communication:
+  - task: "Comprehensive Tasks & Projects List View"
+    implemented: true
+    working: "NA"
+    file: "/app/frontend/src/App.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "FEATURE ADDED: Implemented comprehensive Tasks menu with role-based access. Shows tasks and projects in tabbed interface with proper filtering: Admin (all tasks/projects), Project Manager (managed projects/team tasks), Team Member (assigned tasks only). Includes task status updates, reminders, creation, and deletion capabilities."
     - agent: "main"
       message: "Completed comprehensive notification system with WhatsApp and email capabilities using Emergent LLM key. Enhanced user management with phone numbers, advanced reminder interface with notification options, and rich notification content including task details. Ready for comprehensive notification testing."
     - agent: "main" 
