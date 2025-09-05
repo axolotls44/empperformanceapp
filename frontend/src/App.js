@@ -2600,19 +2600,329 @@ const AnalyticsView = ({ user }) => {
 };
 
 const SettingsView = ({ user }) => {
+  const [emailSettings, setEmailSettings] = useState({
+    current_provider: 'openai',
+    mailchimp_configured: false,
+    openai_configured: false,
+    mailchimp_connection_status: null
+  });
+  const [formData, setFormData] = useState({
+    provider: 'openai',
+    openai_api_key: '',
+    mailchimp_api_key: '',
+    mailchimp_from_email: '',
+    mailchimp_from_name: 'TaskFlow Pro'
+  });
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [message, setMessage] = useState({ type: '', text: '' });
+
+  useEffect(() => {
+    fetchEmailSettings();
+  }, []);
+
+  const fetchEmailSettings = async () => {
+    try {
+      const response = await axios.get(`${API}/settings/email-service`);
+      setEmailSettings(response.data);
+      setFormData({
+        provider: response.data.current_provider,
+        openai_api_key: '',
+        mailchimp_api_key: '',
+        mailchimp_from_email: '',
+        mailchimp_from_name: 'TaskFlow Pro'
+      });
+    } catch (error) {
+      setMessage({ type: 'error', text: 'Failed to load email settings' });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSaveSettings = async () => {
+    setSaving(true);
+    setMessage({ type: '', text: '' });
+
+    try {
+      const response = await axios.post(`${API}/settings/email-service`, formData);
+      setEmailSettings(response.data);
+      setMessage({ type: 'success', text: 'Email settings updated successfully!' });
+      
+      // Clear sensitive fields
+      setFormData(prev => ({
+        ...prev,
+        openai_api_key: '',
+        mailchimp_api_key: ''
+      }));
+    } catch (error) {
+      setMessage({ type: 'error', text: error.response?.data?.detail || 'Failed to update settings' });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleTestEmail = async () => {
+    setTesting(true);
+    setMessage({ type: '', text: '' });
+
+    try {
+      const response = await axios.post(`${API}/settings/email-service/test`);
+      setMessage({ 
+        type: response.data.success ? 'success' : 'error', 
+        text: response.data.message 
+      });
+    } catch (error) {
+      setMessage({ type: 'error', text: error.response?.data?.detail || 'Email test failed' });
+    } finally {
+      setTesting(false);
+    }
+  };
+
+  const getStatusColor = (status) => {
+    switch (status) {
+      case 'connected': return 'text-green-600 bg-green-100';
+      case 'disconnected': return 'text-red-600 bg-red-100';
+      case 'not_configured': return 'text-gray-600 bg-gray-100';
+      default: return 'text-yellow-600 bg-yellow-100';
+    }
+  };
+
+  const getStatusIcon = (status) => {
+    switch (status) {
+      case 'connected': return '✅';
+      case 'disconnected': return '❌';
+      case 'not_configured': return '⚠️';
+      default: return '⏳';
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <p className="text-gray-600">Loading settings...</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50">
-      <div className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-4xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
+        {/* Header */}
         <div className="mb-8">
           <h2 className="text-3xl font-bold bg-gradient-to-r from-gray-900 to-gray-600 bg-clip-text text-transparent mb-2">
             ⚙️ Settings
           </h2>
           <p className="text-gray-600">Configure your application preferences</p>
         </div>
-        <div className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg p-12 text-center border border-gray-100">
-          <div className="text-6xl mb-4">🔧</div>
-          <p className="text-gray-500 text-lg">Settings panel coming soon!</p>
-          <p className="text-gray-400 text-sm mt-2">Application settings and preferences will be available here</p>
+
+        {/* Message */}
+        {message.text && (
+          <div className={`mb-6 p-4 rounded-xl ${
+            message.type === 'success' ? 'bg-green-50 border border-green-200 text-green-700' :
+            'bg-red-50 border border-red-200 text-red-700'
+          }`}>
+            {message.type === 'success' ? '✅' : '❌'} {message.text}
+          </div>
+        )}
+
+        {/* Email Service Settings */}
+        <div className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg border border-gray-100 overflow-hidden">
+          <div className="px-6 py-4 bg-gradient-to-r from-blue-600 to-purple-600 text-white">
+            <h3 className="text-xl font-semibold flex items-center">
+              📧 Email Service Configuration
+            </h3>
+            <p className="text-blue-100 text-sm mt-1">Manage email notification services</p>
+          </div>
+
+          <div className="p-6">
+            {/* Current Status */}
+            <div className="mb-8">
+              <h4 className="text-lg font-semibold mb-4 text-gray-900">Current Configuration</h4>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="bg-gray-50 p-4 rounded-lg">
+                  <div className="text-sm text-gray-600 mb-1">Active Provider</div>
+                  <div className="font-semibold text-gray-900 capitalize">
+                    {emailSettings.current_provider}
+                  </div>
+                </div>
+                <div className="bg-gray-50 p-4 rounded-lg">
+                  <div className="text-sm text-gray-600 mb-1">OpenAI Status</div>
+                  <div className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold ${
+                    emailSettings.openai_configured ? 'text-green-600 bg-green-100' : 'text-gray-600 bg-gray-100'
+                  }`}>
+                    {emailSettings.openai_configured ? '✅ Configured' : '⚠️ Not Configured'}
+                  </div>
+                </div>
+                <div className="bg-gray-50 p-4 rounded-lg">
+                  <div className="text-sm text-gray-600 mb-1">Mailchimp Status</div>
+                  <div className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold ${
+                    getStatusColor(emailSettings.mailchimp_connection_status)
+                  }`}>
+                    {getStatusIcon(emailSettings.mailchimp_connection_status)} {
+                      emailSettings.mailchimp_connection_status === 'connected' ? 'Connected' :
+                      emailSettings.mailchimp_connection_status === 'disconnected' ? 'Disconnected' :
+                      emailSettings.mailchimp_connection_status === 'not_configured' ? 'Not Configured' :
+                      'Error'
+                    }
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Configuration Form */}
+            <div className="space-y-6">
+              <h4 className="text-lg font-semibold text-gray-900">Update Configuration</h4>
+
+              {/* Email Service Provider */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Email Service Provider
+                </label>
+                <div className="space-y-2">
+                  <label className="flex items-center">
+                    <input
+                      type="radio"
+                      name="provider"
+                      value="openai"
+                      checked={formData.provider === 'openai'}
+                      onChange={(e) => setFormData({...formData, provider: e.target.value})}
+                      className="mr-3 text-blue-600"
+                    />
+                    <span className="text-gray-700">OpenAI (GPT-based email generation)</span>
+                  </label>
+                  <label className="flex items-center">
+                    <input
+                      type="radio"
+                      name="provider"
+                      value="mailchimp"
+                      checked={formData.provider === 'mailchimp'}
+                      onChange={(e) => setFormData({...formData, provider: e.target.value})}
+                      className="mr-3 text-blue-600"
+                    />
+                    <span className="text-gray-700">Mailchimp Transactional (Professional email service)</span>
+                  </label>
+                </div>
+              </div>
+
+              {/* OpenAI Configuration */}
+              <div className="bg-blue-50 p-4 rounded-lg">
+                <h5 className="font-semibold text-blue-900 mb-3">🤖 OpenAI Configuration</h5>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    OpenAI API Key
+                  </label>
+                  <input
+                    type="password"
+                    value={formData.openai_api_key}
+                    onChange={(e) => setFormData({...formData, openai_api_key: e.target.value})}
+                    placeholder="sk-proj-..."
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  />
+                  <p className="text-xs text-gray-600 mt-1">
+                    Leave empty to keep existing key. Get your API key from <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer" className="text-blue-600 underline">OpenAI Platform</a>
+                  </p>
+                </div>
+              </div>
+
+              {/* Mailchimp Configuration */}
+              <div className="bg-yellow-50 p-4 rounded-lg">
+                <h5 className="font-semibold text-yellow-900 mb-3">📮 Mailchimp Transactional Configuration</h5>
+                <div className="space-y-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Mailchimp API Key
+                    </label>
+                    <input
+                      type="password"
+                      value={formData.mailchimp_api_key}
+                      onChange={(e) => setFormData({...formData, mailchimp_api_key: e.target.value})}
+                      placeholder="md-xxxxxxxxxxxxxxxx"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-yellow-500 focus:border-yellow-500"
+                    />
+                    <p className="text-xs text-gray-600 mt-1">
+                      Leave empty to keep existing key. Get your API key from <a href="https://mailchimp.com/developer/transactional/guides/quick-start/" target="_blank" rel="noopener noreferrer" className="text-yellow-600 underline">Mailchimp Transactional</a>
+                    </p>
+                  </div>
+                  
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      From Email Address
+                    </label>
+                    <input
+                      type="email"
+                      value={formData.mailchimp_from_email}
+                      onChange={(e) => setFormData({...formData, mailchimp_from_email: e.target.value})}
+                      placeholder="noreply@yourdomain.com"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-yellow-500 focus:border-yellow-500"
+                    />
+                    <p className="text-xs text-gray-600 mt-1">
+                      Must be a verified domain in your Mailchimp account
+                    </p>
+                  </div>
+                  
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      From Name
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.mailchimp_from_name}
+                      onChange={(e) => setFormData({...formData, mailchimp_from_name: e.target.value})}
+                      placeholder="TaskFlow Pro"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-yellow-500 focus:border-yellow-500"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="flex flex-col sm:flex-row gap-3 pt-4">
+                <button
+                  onClick={handleSaveSettings}
+                  disabled={saving}
+                  className="flex-1 px-6 py-3 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-xl hover:from-blue-700 hover:to-purple-700 font-semibold transition duration-200 shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {saving ? (
+                    <div className="flex items-center justify-center">
+                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                      Saving...
+                    </div>
+                  ) : (
+                    '💾 Save Settings'
+                  )}
+                </button>
+                
+                <button
+                  onClick={handleTestEmail}
+                  disabled={testing || (!emailSettings.openai_configured && emailSettings.mailchimp_connection_status !== 'connected')}
+                  className="flex-1 px-6 py-3 bg-gradient-to-r from-green-600 to-teal-600 text-white rounded-xl hover:from-green-700 hover:to-teal-700 font-semibold transition duration-200 shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {testing ? (
+                    <div className="flex items-center justify-center">
+                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                      Testing...
+                    </div>
+                  ) : (
+                    '🧪 Test Email Service'
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Information Panel */}
+        <div className="mt-8 bg-blue-50 border border-blue-200 rounded-xl p-6">
+          <h4 className="font-semibold text-blue-900 mb-3">ℹ️ About Email Services</h4>
+          <div className="text-sm text-blue-800 space-y-2">
+            <p><strong>OpenAI Service:</strong> Uses GPT models to generate and send emails. Requires valid OpenAI API key with credits.</p>
+            <p><strong>Mailchimp Transactional:</strong> Professional email service with high deliverability, tracking, and analytics. Requires verified domain.</p>
+            <p><strong>Recommendation:</strong> Use Mailchimp for production environments and OpenAI for development/testing.</p>
+          </div>
         </div>
       </div>
     </div>
