@@ -945,40 +945,42 @@ class TaskReminder(BaseModel):
 
 # Notification Service Functions
 async def send_email_notification(to_email: str, subject: str, message: str, task_details: Dict = None) -> bool:
-    """Send email notification using Emergent LLM API"""
+    """Send email notification using configured email service (OpenAI or Mailchimp)"""
+    
+    # Try Mailchimp first if configured
+    if EMAIL_SERVICE_PROVIDER == "mailchimp" and mailchimp_service and mailchimp_service.client:
+        try:
+            # Create rich HTML email content
+            html_content = create_email_html_content(subject, message, task_details)
+            
+            result = await mailchimp_service.send_email(
+                recipients=[{"email": to_email, "name": to_email.split('@')[0]}],
+                subject=subject,
+                html_content=html_content,
+                tags=["task_reminder", "taskflow_pro"],
+                metadata={
+                    "task_id": task_details.get("id") if task_details else None,
+                    "sent_at": datetime.now(timezone.utc).isoformat(),
+                    "service": "mailchimp"
+                }
+            )
+            
+            logging.info(f"Mailchimp email sent successfully to {to_email}")
+            return result.get("success", False)
+            
+        except Exception as e:
+            logging.error(f"Mailchimp email failed, falling back to OpenAI: {str(e)}")
+            # Fall back to OpenAI if Mailchimp fails
+    
+    # Use OpenAI service (existing implementation)
     try:
-        if not EMERGENT_LLM_KEY:
-            print("No Emergent LLM key available for email notifications")
+        emergent_key = os.environ.get('EMERGENT_LLM_KEY')
+        if not emergent_key:
+            logging.error("No EMERGENT_LLM_KEY found for OpenAI email service")
             return False
-
-        # Create email content with task details
-        email_content = f"""
-        Subject: {subject}
-        
-        Dear Team Member,
-        
-        {message}
-        
-        """
-        
-        if task_details:
-            email_content += f"""
-        Task Details:
-        - Title: {task_details.get('title', 'N/A')}
-        - Description: {task_details.get('description', 'N/A')}
-        - Priority: {task_details.get('priority', 'N/A').title()}
-        - Due Date: {task_details.get('due_date', 'Not set')}
-        - Project: {task_details.get('project_name', 'N/A')}
-        
-        Please log in to TaskFlow Pro to view and update your task status.
-        
-        Best regards,
-        TaskFlow Pro Team
-        """
-
-        # Use OpenAI API through Emergent key to send email
+            
         headers = {
-            "Authorization": f"Bearer {EMERGENT_LLM_KEY}",
+            "Authorization": f"Bearer {emergent_key}",
             "Content-Type": "application/json"
         }
         
@@ -987,34 +989,107 @@ async def send_email_notification(to_email: str, subject: str, message: str, tas
             "messages": [
                 {
                     "role": "system", 
-                    "content": f"Send an email to {to_email} with the following content. This is a task reminder notification from TaskFlow Pro task management system."
+                    "content": "You are an email service. Send the exact email content provided without any modifications or explanations."
                 },
                 {
                     "role": "user", 
-                    "content": email_content
+                    "content": f"Send an email to {to_email} with subject '{subject}' and message: {message}"
                 }
             ],
-            "max_tokens": 50,
+            "max_tokens": 150,
             "temperature": 0.1
         }
         
         async with aiohttp.ClientSession() as session:
-            async with session.post(
-                "https://api.openai.com/v1/chat/completions",
-                headers=headers,
-                json=payload,
-                timeout=aiohttp.ClientTimeout(total=30)
-            ) as response:
+            async with session.post("https://api.openai.com/v1/chat/completions", 
+                                   headers=headers, json=payload) as response:
                 if response.status == 200:
-                    print(f"Email notification sent successfully to {to_email}")
+                    result = await response.json()
+                    logging.info(f"OpenAI email sent successfully to {to_email}")
                     return True
                 else:
-                    print(f"Failed to send email notification: {response.status}")
+                    error_text = await response.text()
+                    logging.error(f"OpenAI email API error: {response.status} - {error_text}")
                     return False
                     
     except Exception as e:
-        print(f"Error sending email notification: {e}")
+        logging.error(f"Failed to send email notification: {str(e)}")
         return False
+
+def create_email_html_content(subject: str, message: str, task_details: Dict = None) -> str:
+    """Create rich HTML email content for task notifications"""
+    
+    html_template = f"""
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>{subject}</title>
+        <style>
+            body {{ font-family: Arial, sans-serif; line-height: 1.6; color: #333; margin: 0; padding: 0; }}
+            .container {{ max-width: 600px; margin: 0 auto; padding: 20px; }}
+            .header {{ background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px 20px; text-align: center; border-radius: 8px 8px 0 0; }}
+            .content {{ background: #ffffff; padding: 30px 20px; border: 1px solid #e0e0e0; }}
+            .task-details {{ background: #f8f9fa; padding: 20px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #667eea; }}
+            .task-title {{ font-size: 18px; font-weight: bold; color: #2c3e50; margin-bottom: 10px; }}
+            .task-info {{ margin: 8px 0; }}
+            .task-info strong {{ color: #495057; }}
+            .priority-high {{ color: #dc3545; font-weight: bold; }}
+            .priority-medium {{ color: #fd7e14; font-weight: bold; }}
+            .priority-low {{ color: #28a745; font-weight: bold; }}
+            .cta-button {{ display: inline-block; background: #667eea; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin: 20px 0; }}
+            .footer {{ background: #f8f9fa; padding: 20px; text-align: center; font-size: 14px; color: #6c757d; border-radius: 0 0 8px 8px; }}
+        </style>
+    </head>
+    <body>
+        <div class="container">
+            <div class="header">
+                <h1>🔔 TaskFlow Pro</h1>
+                <p>Task Management Notification</p>
+            </div>
+            
+            <div class="content">
+                <h2>{subject}</h2>
+                <p>{message}</p>
+    """
+    
+    if task_details:
+        priority_class = f"priority-{task_details.get('priority', 'medium')}"
+        due_date = task_details.get('due_date', '')
+        if due_date:
+            try:
+                due_date = datetime.fromisoformat(due_date.replace('Z', '+00:00')).strftime('%B %d, %Y at %I:%M %p')
+            except:
+                pass
+        
+        html_template += f"""
+                <div class="task-details">
+                    <div class="task-title">📝 {task_details.get('title', 'Task')}</div>
+                    <div class="task-info"><strong>Description:</strong> {task_details.get('description', 'No description')}</div>
+                    <div class="task-info"><strong>Priority:</strong> <span class="{priority_class}">{task_details.get('priority', 'Medium').title()}</span></div>
+                    {f'<div class="task-info"><strong>Due Date:</strong> {due_date}</div>' if due_date else ''}
+                    {f'<div class="task-info"><strong>Project:</strong> {task_details.get("project_name", "")}</div>' if task_details.get("project_name") else ''}
+                </div>
+                
+                <div style="text-align: center;">
+                    <a href="#" class="cta-button">View Task Details</a>
+                </div>
+        """
+    
+    html_template += """
+            </div>
+            
+            <div class="footer">
+                <p>This is an automated notification from TaskFlow Pro.<br>
+                Stay organized, stay productive! 🚀</p>
+            </div>
+        </div>
+    </body>
+    </html>
+    """
+    
+    return html_template
 
 async def send_whatsapp_notification(phone_number: str, message: str, task_details: Dict = None) -> bool:
     """Send WhatsApp notification using Emergent LLM API"""
