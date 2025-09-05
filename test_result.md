@@ -333,11 +333,11 @@ backend:
 
   - task: "WhatsApp & Email Notification System"
     implemented: true
-    working: true
+    working: false
     file: "/app/backend/server.py, /app/frontend/src/App.js"
-    stuck_count: 0
+    stuck_count: 1
     priority: "high"
-    needs_retesting: false
+    needs_retesting: true
     status_history:
         - working: "NA"
           agent: "main"
@@ -345,6 +345,9 @@ backend:
         - working: true
           agent: "testing"
           comment: "✅ WhatsApp & Email Notification System fully functional - POST /tasks/{task_id}/reminders working correctly, notification system accepts both email and WhatsApp options, integrates with phone number updates, Emergent LLM key integration working"
+        - working: false
+          agent: "user"
+          comment: "User reported: 'i have sent reminder to sudhakar as member , unfortunately email or whatsapp not recived' - Notifications not being delivered despite successful API responses"
 
   - task: "Enhanced User Profile Management"
     implemented: true
