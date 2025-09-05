@@ -863,7 +863,7 @@ async def send_email_notification(to_email: str, subject: str, message: str, tas
         }
         
         payload = {
-            "model": "gpt-4",
+            "model": "gpt-3.5-turbo",
             "messages": [
                 {
                     "role": "system", 
