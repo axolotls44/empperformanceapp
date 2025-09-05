@@ -16,6 +16,9 @@ from enum import Enum
 import aiohttp
 import asyncio
 import json
+import mailchimp_transactional as MailchimpTransactional
+from mailchimp_transactional.api_client import ApiClientError
+from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
