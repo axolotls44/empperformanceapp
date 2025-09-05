@@ -28,6 +28,123 @@ mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
+# Email service configuration
+EMAIL_SERVICE_PROVIDER = os.environ.get('EMAIL_SERVICE_PROVIDER', 'openai')
+MAILCHIMP_API_KEY = os.environ.get('MAILCHIMP_API_KEY', '')
+MAILCHIMP_FROM_EMAIL = os.environ.get('MAILCHIMP_FROM_EMAIL', '')
+MAILCHIMP_FROM_NAME = os.environ.get('MAILCHIMP_FROM_NAME', 'TaskFlow Pro')
+
+# Mailchimp Email Service Class
+class MailchimpEmailService:
+    def __init__(self, api_key: str, from_email: str, from_name: str = "TaskFlow Pro"):
+        self.api_key = api_key
+        self.from_email = from_email
+        self.from_name = from_name
+        self.client = None
+        if api_key:
+            try:
+                self.client = MailchimpTransactional.Client(api_key)
+            except Exception as e:
+                logging.error(f"Failed to initialize Mailchimp client: {str(e)}")
+
+    @retry(
+        stop=stop_after_attempt(3),
+        wait=wait_exponential(multiplier=1, min=4, max=10),
+        retry=retry_if_exception_type(ApiClientError),
+        reraise=True
+    )
+    async def send_email(self, 
+                        recipients: List[Dict[str, str]], 
+                        subject: str, 
+                        html_content: str, 
+                        text_content: Optional[str] = None,
+                        tags: Optional[List[str]] = None,
+                        metadata: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        """Send email using Mailchimp Transactional API"""
+        if not self.client or not self.api_key:
+            raise Exception("Mailchimp client not initialized or API key missing")
+        
+        try:
+            message = {
+                "html": html_content,
+                "text": text_content or self._html_to_text(html_content),
+                "subject": subject,
+                "from_email": self.from_email,
+                "from_name": self.from_name,
+                "to": [
+                    {
+                        "email": recipient["email"],
+                        "name": recipient.get("name", recipient["email"]),
+                        "type": "to"
+                    }
+                    for recipient in recipients
+                ],
+                "tags": tags or ["taskflow", "notification"],
+                "metadata": metadata or {},
+                "track_opens": True,
+                "track_clicks": True,
+                "auto_text": text_content is None,
+                "auto_html": False
+            }
+            
+            response = self.client.messages.send({"message": message})
+            
+            # Check if all messages were sent successfully
+            success_count = 0
+            failed_recipients = []
+            
+            for result in response:
+                if result.get("status") == "sent":
+                    success_count += 1
+                else:
+                    failed_recipients.append({
+                        "email": result.get("email"),
+                        "status": result.get("status"),
+                        "reject_reason": result.get("reject_reason")
+                    })
+            
+            return {
+                "success": success_count > 0,
+                "total_sent": success_count,
+                "total_failed": len(failed_recipients),
+                "failed_recipients": failed_recipients,
+                "provider": "mailchimp",
+                "message_ids": [msg.get("_id") for msg in response if msg.get("status") == "sent"]
+            }
+            
+        except ApiClientError as e:
+            logging.error(f"Mailchimp API error: {e.text}")
+            raise Exception(f"Mailchimp API error: {e.text}")
+        except Exception as e:
+            logging.error(f"Mailchimp email sending error: {str(e)}")
+            raise Exception(f"Email sending failed: {str(e)}")
+
+    def _html_to_text(self, html_content: str) -> str:
+        """Convert HTML content to plain text"""
+        import re
+        # Simple HTML to text conversion
+        text = re.sub('<[^<]+?>', '', html_content)
+        text = re.sub(r'\s+', ' ', text)
+        return text.strip()
+
+    async def test_connection(self) -> bool:
+        """Test Mailchimp API connection"""
+        if not self.client:
+            return False
+        try:
+            response = self.client.users.ping()
+            return response == "PONG!"
+        except Exception as e:
+            logging.error(f"Mailchimp ping failed: {str(e)}")
+            return False
+
+# Initialize email services
+mailchimp_service = MailchimpEmailService(
+    api_key=MAILCHIMP_API_KEY,
+    from_email=MAILCHIMP_FROM_EMAIL,
+    from_name=MAILCHIMP_FROM_NAME
+) if MAILCHIMP_API_KEY and MAILCHIMP_FROM_EMAIL else None
+
 # Create the main app without a prefix
 app = FastAPI()
 
