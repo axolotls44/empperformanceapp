@@ -943,6 +943,19 @@ class TaskReminder(BaseModel):
     whatsapp_sent: bool = False
     sent_at: datetime = Field(default_factory=datetime.utcnow)
 
+class EmailServiceSettings(BaseModel):
+    provider: str = Field(..., pattern="^(openai|mailchimp)$")
+    openai_api_key: Optional[str] = None
+    mailchimp_api_key: Optional[str] = None
+    mailchimp_from_email: Optional[str] = None
+    mailchimp_from_name: Optional[str] = "TaskFlow Pro"
+
+class EmailServiceResponse(BaseModel):
+    current_provider: str
+    mailchimp_configured: bool
+    openai_configured: bool
+    mailchimp_connection_status: Optional[str] = None
+
 # Notification Service Functions
 async def send_email_notification(to_email: str, subject: str, message: str, task_details: Dict = None) -> bool:
     """Send email notification using configured email service (OpenAI or Mailchimp)"""
