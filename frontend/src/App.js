@@ -31,6 +31,163 @@ ChartJS.register(
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
+// Timer Utility Functions
+const calculateTimeRemaining = (targetDate) => {
+  if (!targetDate) return null;
+  
+  const now = new Date().getTime();
+  const target = new Date(targetDate).getTime();
+  const difference = target - now;
+  
+  if (difference <= 0) {
+    return { isOverdue: true, display: 'Overdue', timeLeft: 0 };
+  }
+  
+  const days = Math.floor(difference / (1000 * 60 * 60 * 24));
+  const hours = Math.floor((difference % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+  const minutes = Math.floor((difference % (1000 * 60 * 60)) / (1000 * 60));
+  const seconds = Math.floor((difference % (1000 * 60)) / 1000);
+  
+  let display = '';
+  if (days > 0) display += `${days}d `;
+  if (hours > 0) display += `${hours}h `;
+  if (days === 0 && hours < 2) display += `${minutes}m `;
+  if (days === 0 && hours === 0 && minutes < 10) display += `${seconds}s`;
+  
+  const urgencyLevel = getUrgencyLevel(days, hours, minutes);
+  
+  return {
+    isOverdue: false,
+    display: display.trim() || 'Due now',
+    timeLeft: difference,
+    days,
+    hours,
+    minutes,
+    seconds,
+    urgencyLevel
+  };
+};
+
+const getUrgencyLevel = (days, hours, minutes) => {
+  if (days === 0 && hours === 0 && minutes <= 30) return 'critical';
+  if (days === 0 && hours <= 2) return 'urgent';
+  if (days === 0 && hours <= 8) return 'warning';
+  if (days <= 1) return 'soon';
+  return 'normal';
+};
+
+// Countdown Timer Component
+const CountdownTimer = ({ dueDate, className = "", prefix = "Due in: " }) => {
+  const [timeRemaining, setTimeRemaining] = useState(null);
+
+  useEffect(() => {
+    if (!dueDate) return;
+
+    const updateTimer = () => {
+      const remaining = calculateTimeRemaining(dueDate);
+      setTimeRemaining(remaining);
+    };
+
+    updateTimer(); // Initial update
+    const interval = setInterval(updateTimer, 1000); // Update every second
+
+    return () => clearInterval(interval);
+  }, [dueDate]);
+
+  if (!timeRemaining) return null;
+
+  const getTimerStyle = () => {
+    if (timeRemaining.isOverdue) {
+      return 'text-red-600 bg-red-100 border-red-200 animate-pulse';
+    }
+    
+    switch (timeRemaining.urgencyLevel) {
+      case 'critical':
+        return 'text-red-700 bg-red-100 border-red-300 animate-pulse';
+      case 'urgent':
+        return 'text-red-600 bg-red-50 border-red-200';
+      case 'warning':
+        return 'text-orange-600 bg-orange-50 border-orange-200';
+      case 'soon':
+        return 'text-yellow-600 bg-yellow-50 border-yellow-200';
+      default:
+        return 'text-green-600 bg-green-50 border-green-200';
+    }
+  };
+
+  const getTimerIcon = () => {
+    if (timeRemaining.isOverdue) return '⏰';
+    
+    switch (timeRemaining.urgencyLevel) {
+      case 'critical': return '🚨';
+      case 'urgent': return '⚡';
+      case 'warning': return '⚠️';
+      case 'soon': return '🕐';
+      default: return '✅';
+    }
+  };
+
+  return (
+    <div className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold border ${getTimerStyle()} ${className}`}>
+      <span className="mr-1">{getTimerIcon()}</span>
+      <span>
+        {timeRemaining.isOverdue ? 'Overdue!' : `${prefix}${timeRemaining.display}`}
+      </span>
+    </div>
+  );
+};
+
+// Reminder Countdown Component
+const ReminderCountdown = ({ lastReminderSent, reminderInterval = 24 }) => {
+  const [nextReminderTime, setNextReminderTime] = useState(null);
+  const [timeUntilReminder, setTimeUntilReminder] = useState(null);
+
+  useEffect(() => {
+    if (!lastReminderSent) {
+      // If no reminder sent yet, next reminder is in 1 hour
+      const nextTime = new Date(Date.now() + (1 * 60 * 60 * 1000));
+      setNextReminderTime(nextTime);
+    } else {
+      // Next reminder is reminderInterval hours after last reminder
+      const lastTime = new Date(lastReminderSent);
+      const nextTime = new Date(lastTime.getTime() + (reminderInterval * 60 * 60 * 1000));
+      setNextReminderTime(nextTime);
+    }
+  }, [lastReminderSent, reminderInterval]);
+
+  useEffect(() => {
+    if (!nextReminderTime) return;
+
+    const updateReminderTimer = () => {
+      const remaining = calculateTimeRemaining(nextReminderTime);
+      setTimeUntilReminder(remaining);
+    };
+
+    updateReminderTimer();
+    const interval = setInterval(updateReminderTimer, 1000);
+
+    return () => clearInterval(interval);
+  }, [nextReminderTime]);
+
+  if (!timeUntilReminder) return null;
+
+  if (timeUntilReminder.isOverdue) {
+    return (
+      <div className="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold bg-blue-100 text-blue-700 border border-blue-200">
+        <span className="mr-1">📬</span>
+        <span>Reminder ready</span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-600 border border-blue-200">
+      <span className="mr-1">⏳</span>
+      <span>Next reminder: {timeUntilReminder.display}</span>
+    </div>
+  );
+};
+
 // Configure axios default headers
 axios.interceptors.request.use((config) => {
   const token = localStorage.getItem('token');
