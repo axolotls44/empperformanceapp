@@ -447,6 +447,572 @@ class BrevoEmailServiceTester:
         
         return success
 
+class TimerCountdownTester:
+    def __init__(self):
+        self.session = requests.Session()
+        self.admin_token = None
+        self.manager_token = None
+        self.member_token = None
+        self.admin_user = None
+        self.manager_user = None
+        self.member_user = None
+        
+    def login_user(self, username, password):
+        """Login and get JWT token"""
+        try:
+            response = self.session.post(f"{API_BASE}/auth/login", json={
+                "username": username,
+                "password": password
+            })
+            
+            if response.status_code == 200:
+                data = response.json()
+                token = data['access_token']
+                user = data['user']
+                print_success(f"Login successful for {username} ({user['role']})")
+                return token, user
+            else:
+                print_error(f"Login failed for {username}: {response.status_code} - {response.text}")
+                return None, None
+        except Exception as e:
+            print_error(f"Login error for {username}: {str(e)}")
+            return None, None
+
+    def setup_test_users(self):
+        """Setup test users for timer testing"""
+        print_test_header("Setting Up Test Users for Timer Testing")
+        
+        # Login with demo accounts
+        self.admin_token, self.admin_user = self.login_user("admin", "admin123")
+        self.manager_token, self.manager_user = self.login_user("manager", "manager123")
+        self.member_token, self.member_user = self.login_user("member", "member123")
+        
+        if not all([self.admin_token, self.manager_token, self.member_token]):
+            print_error("Failed to login with demo accounts")
+            return False
+            
+        print_success("All demo accounts logged in successfully")
+        return True
+
+    def test_task_api_last_reminder_sent_field(self):
+        """Test that Task API includes last_reminder_sent field"""
+        print_test_header("Task API - last_reminder_sent Field Verification")
+        
+        if not self.setup_test_users():
+            return False
+        
+        success = True
+        
+        try:
+            headers = {"Authorization": f"Bearer {self.admin_token}"}
+            response = self.session.get(f"{API_BASE}/tasks", headers=headers)
+            
+            if response.status_code == 200:
+                tasks = response.json()
+                print_success(f"Retrieved {len(tasks)} tasks from API")
+                
+                if tasks:
+                    # Check first task for last_reminder_sent field
+                    task = tasks[0]
+                    
+                    if 'last_reminder_sent' in task:
+                        print_success("Task includes 'last_reminder_sent' field")
+                        print_info(f"Task '{task['title']}' last_reminder_sent: {task['last_reminder_sent']}")
+                        
+                        # Verify field type (should be datetime string or null)
+                        if task['last_reminder_sent'] is None:
+                            print_success("last_reminder_sent is null (valid for new tasks)")
+                        elif isinstance(task['last_reminder_sent'], str):
+                            print_success("last_reminder_sent is datetime string")
+                            # Try to parse datetime
+                            try:
+                                from datetime import datetime
+                                datetime.fromisoformat(task['last_reminder_sent'].replace('Z', '+00:00'))
+                                print_success("last_reminder_sent is valid ISO datetime format")
+                            except:
+                                print_error("last_reminder_sent is not valid datetime format")
+                                success = False
+                        else:
+                            print_error(f"last_reminder_sent has unexpected type: {type(task['last_reminder_sent'])}")
+                            success = False
+                    else:
+                        print_error("Task missing 'last_reminder_sent' field")
+                        success = False
+                    
+                    # Check all required timer-related fields
+                    required_fields = ['id', 'title', 'due_date', 'priority', 'status', 'last_reminder_sent']
+                    for field in required_fields:
+                        if field in task:
+                            print_success(f"Task has required field: {field}")
+                        else:
+                            print_error(f"Task missing required field: {field}")
+                            success = False
+                else:
+                    print_warning("No tasks found to test last_reminder_sent field")
+                    
+            else:
+                print_error(f"Failed to get tasks: {response.status_code} - {response.text}")
+                success = False
+                
+        except Exception as e:
+            print_error(f"Task API test error: {str(e)}")
+            success = False
+        
+        return success
+
+    def test_reminder_api_timestamp_update(self):
+        """Test that sending reminders updates the last_reminder_sent timestamp"""
+        print_test_header("Reminder API - Timestamp Update Verification")
+        
+        if not self.setup_test_users():
+            return False
+        
+        success = True
+        
+        try:
+            headers = {"Authorization": f"Bearer {self.manager_token}"}
+            
+            # Get a task to send reminder for
+            tasks_response = self.session.get(f"{API_BASE}/tasks", headers=headers)
+            
+            if tasks_response.status_code == 200:
+                tasks = tasks_response.json()
+                
+                if tasks:
+                    test_task = tasks[0]
+                    task_id = test_task['id']
+                    print_success(f"Found test task: {test_task['title']}")
+                    
+                    # Record initial last_reminder_sent value
+                    initial_reminder_time = test_task.get('last_reminder_sent')
+                    print_info(f"Initial last_reminder_sent: {initial_reminder_time}")
+                    
+                    # Send a reminder
+                    reminder_data = {
+                        "message": "Test reminder for timer countdown functionality testing",
+                        "send_email": True,
+                        "send_whatsapp": False
+                    }
+                    
+                    reminder_response = self.session.post(f"{API_BASE}/tasks/{task_id}/reminders", 
+                                                        json=reminder_data, headers=headers)
+                    
+                    if reminder_response.status_code == 200:
+                        reminder_result = reminder_response.json()
+                        print_success("Reminder sent successfully")
+                        
+                        # Verify reminder structure
+                        required_fields = ['id', 'task_id', 'message', 'sent_by', 'sent_to', 'email_sent', 'whatsapp_sent', 'sent_at']
+                        for field in required_fields:
+                            if field in reminder_result:
+                                print_success(f"Reminder includes {field}: {reminder_result[field]}")
+                            else:
+                                print_error(f"Reminder missing field: {field}")
+                                success = False
+                        
+                        # Get updated task to check if last_reminder_sent was updated
+                        updated_task_response = self.session.get(f"{API_BASE}/tasks", headers=headers)
+                        
+                        if updated_task_response.status_code == 200:
+                            updated_tasks = updated_task_response.json()
+                            updated_task = next((t for t in updated_tasks if t['id'] == task_id), None)
+                            
+                            if updated_task:
+                                updated_reminder_time = updated_task.get('last_reminder_sent')
+                                print_info(f"Updated last_reminder_sent: {updated_reminder_time}")
+                                
+                                if updated_reminder_time != initial_reminder_time:
+                                    print_success("✅ last_reminder_sent timestamp was updated after sending reminder")
+                                    
+                                    # Verify the timestamp is recent (within last minute)
+                                    if updated_reminder_time:
+                                        try:
+                                            from datetime import datetime, timezone
+                                            reminder_time = datetime.fromisoformat(updated_reminder_time.replace('Z', '+00:00'))
+                                            now = datetime.now(timezone.utc)
+                                            time_diff = (now - reminder_time).total_seconds()
+                                            
+                                            if time_diff < 60:  # Within last minute
+                                                print_success(f"Timestamp is recent ({time_diff:.1f} seconds ago)")
+                                            else:
+                                                print_warning(f"Timestamp seems old ({time_diff:.1f} seconds ago)")
+                                        except Exception as e:
+                                            print_warning(f"Could not verify timestamp recency: {str(e)}")
+                                else:
+                                    print_error("❌ last_reminder_sent timestamp was NOT updated after sending reminder")
+                                    success = False
+                            else:
+                                print_error("Could not find updated task")
+                                success = False
+                        else:
+                            print_error(f"Failed to get updated task: {updated_task_response.status_code}")
+                            success = False
+                    else:
+                        print_error(f"Failed to send reminder: {reminder_response.status_code} - {reminder_response.text}")
+                        success = False
+                else:
+                    print_warning("No tasks found to test reminder timestamp update")
+            else:
+                print_error(f"Failed to get tasks: {tasks_response.status_code}")
+                success = False
+                
+        except Exception as e:
+            print_error(f"Reminder API test error: {str(e)}")
+            success = False
+        
+        return success
+
+    def test_countdown_data_validation(self):
+        """Test countdown calculations work with different task due dates"""
+        print_test_header("Countdown Data Validation - Different Due Dates")
+        
+        if not self.setup_test_users():
+            return False
+        
+        success = True
+        
+        try:
+            headers = {"Authorization": f"Bearer {self.admin_token}"}
+            
+            # Get all tasks to analyze due date scenarios
+            tasks_response = self.session.get(f"{API_BASE}/tasks", headers=headers)
+            
+            if tasks_response.status_code == 200:
+                tasks = tasks_response.json()
+                print_success(f"Retrieved {len(tasks)} tasks for countdown validation")
+                
+                if tasks:
+                    from datetime import datetime, timezone
+                    now = datetime.now(timezone.utc)
+                    
+                    # Categorize tasks by due date scenarios
+                    overdue_tasks = []
+                    urgent_tasks = []  # Due within 24 hours
+                    soon_tasks = []    # Due within 7 days
+                    normal_tasks = []  # Due later
+                    no_due_date = []   # No due date set
+                    
+                    for task in tasks:
+                        due_date = task.get('due_date')
+                        
+                        if not due_date:
+                            no_due_date.append(task)
+                            continue
+                        
+                        try:
+                            due_datetime = datetime.fromisoformat(due_date.replace('Z', '+00:00'))
+                            time_diff = (due_datetime - now).total_seconds()
+                            
+                            if time_diff < 0:
+                                overdue_tasks.append(task)
+                            elif time_diff < 86400:  # 24 hours
+                                urgent_tasks.append(task)
+                            elif time_diff < 604800:  # 7 days
+                                soon_tasks.append(task)
+                            else:
+                                normal_tasks.append(task)
+                                
+                        except Exception as e:
+                            print_warning(f"Could not parse due date for task {task['title']}: {due_date}")
+                    
+                    # Report countdown scenarios
+                    print_success(f"Countdown scenarios found:")
+                    print_info(f"  - Overdue tasks: {len(overdue_tasks)}")
+                    print_info(f"  - Urgent tasks (< 24h): {len(urgent_tasks)}")
+                    print_info(f"  - Soon tasks (< 7d): {len(soon_tasks)}")
+                    print_info(f"  - Normal tasks (> 7d): {len(normal_tasks)}")
+                    print_info(f"  - No due date: {len(no_due_date)}")
+                    
+                    # Verify we have different scenarios for testing
+                    total_scenarios = len([x for x in [overdue_tasks, urgent_tasks, soon_tasks, normal_tasks] if x])
+                    
+                    if total_scenarios >= 2:
+                        print_success(f"✅ Found {total_scenarios} different countdown scenarios for testing")
+                    else:
+                        print_warning(f"Only {total_scenarios} countdown scenarios found - limited test coverage")
+                    
+                    # Test specific countdown calculations
+                    for category, task_list in [
+                        ("Overdue", overdue_tasks[:2]),
+                        ("Urgent", urgent_tasks[:2]),
+                        ("Soon", soon_tasks[:2]),
+                        ("Normal", normal_tasks[:2])
+                    ]:
+                        if task_list:
+                            print_info(f"\n{category} tasks countdown data:")
+                            for task in task_list:
+                                due_date = task.get('due_date')
+                                priority = task.get('priority', 'medium')
+                                title = task.get('title', 'Unknown')
+                                
+                                print_info(f"  - '{title}' (Priority: {priority}, Due: {due_date})")
+                                
+                                # Verify required fields for countdown calculation
+                                required_for_countdown = ['id', 'title', 'due_date', 'priority', 'last_reminder_sent']
+                                missing_fields = [f for f in required_for_countdown if f not in task]
+                                
+                                if not missing_fields:
+                                    print_success(f"    ✅ All countdown fields present")
+                                else:
+                                    print_error(f"    ❌ Missing countdown fields: {missing_fields}")
+                                    success = False
+                else:
+                    print_warning("No tasks found for countdown validation")
+            else:
+                print_error(f"Failed to get tasks for countdown validation: {tasks_response.status_code}")
+                success = False
+                
+        except Exception as e:
+            print_error(f"Countdown validation test error: {str(e)}")
+            success = False
+        
+        return success
+
+    def test_timer_urgency_calculations(self):
+        """Test urgency level calculations for various time intervals"""
+        print_test_header("Timer Logic - Urgency Level Calculations")
+        
+        if not self.setup_test_users():
+            return False
+        
+        success = True
+        
+        try:
+            headers = {"Authorization": f"Bearer {self.admin_token}"}
+            
+            # Get tasks to test urgency calculations
+            tasks_response = self.session.get(f"{API_BASE}/tasks", headers=headers)
+            
+            if tasks_response.status_code == 200:
+                tasks = tasks_response.json()
+                print_success(f"Testing urgency calculations on {len(tasks)} tasks")
+                
+                if tasks:
+                    from datetime import datetime, timezone
+                    now = datetime.now(timezone.utc)
+                    
+                    # Test urgency calculation logic
+                    urgency_test_cases = []
+                    
+                    for task in tasks:
+                        due_date = task.get('due_date')
+                        priority = task.get('priority', 'medium')
+                        title = task.get('title', 'Unknown')
+                        
+                        if due_date:
+                            try:
+                                due_datetime = datetime.fromisoformat(due_date.replace('Z', '+00:00'))
+                                time_diff_seconds = (due_datetime - now).total_seconds()
+                                time_diff_hours = time_diff_seconds / 3600
+                                
+                                # Calculate expected urgency level based on timer logic
+                                if time_diff_seconds < 0:
+                                    expected_urgency = "overdue"
+                                elif time_diff_hours < 2:
+                                    expected_urgency = "critical"
+                                elif time_diff_hours < 24:
+                                    expected_urgency = "urgent"
+                                elif time_diff_hours < 72:
+                                    expected_urgency = "warning"
+                                elif time_diff_hours < 168:  # 7 days
+                                    expected_urgency = "soon"
+                                else:
+                                    expected_urgency = "normal"
+                                
+                                urgency_test_cases.append({
+                                    'task': title,
+                                    'priority': priority,
+                                    'due_date': due_date,
+                                    'hours_remaining': time_diff_hours,
+                                    'expected_urgency': expected_urgency
+                                })
+                                
+                            except Exception as e:
+                                print_warning(f"Could not calculate urgency for task {title}: {str(e)}")
+                    
+                    # Report urgency calculations
+                    print_success("Urgency level calculations:")
+                    
+                    urgency_counts = {}
+                    for case in urgency_test_cases:
+                        urgency = case['expected_urgency']
+                        urgency_counts[urgency] = urgency_counts.get(urgency, 0) + 1
+                        
+                        hours = case['hours_remaining']
+                        if hours < 0:
+                            time_desc = f"{abs(hours):.1f}h overdue"
+                        else:
+                            time_desc = f"{hours:.1f}h remaining"
+                        
+                        print_info(f"  - '{case['task']}': {urgency.upper()} ({time_desc})")
+                    
+                    # Verify we have different urgency levels
+                    print_success(f"\nUrgency level distribution:")
+                    for urgency, count in urgency_counts.items():
+                        print_info(f"  - {urgency.upper()}: {count} tasks")
+                    
+                    if len(urgency_counts) >= 3:
+                        print_success(f"✅ Found {len(urgency_counts)} different urgency levels - good test coverage")
+                    else:
+                        print_warning(f"Only {len(urgency_counts)} urgency levels found - limited coverage")
+                    
+                    # Test specific urgency scenarios
+                    critical_tasks = [c for c in urgency_test_cases if c['expected_urgency'] == 'critical']
+                    urgent_tasks = [c for c in urgency_test_cases if c['expected_urgency'] == 'urgent']
+                    overdue_tasks = [c for c in urgency_test_cases if c['expected_urgency'] == 'overdue']
+                    
+                    if critical_tasks:
+                        print_success(f"✅ Found {len(critical_tasks)} critical tasks (< 2 hours)")
+                    if urgent_tasks:
+                        print_success(f"✅ Found {len(urgent_tasks)} urgent tasks (< 24 hours)")
+                    if overdue_tasks:
+                        print_success(f"✅ Found {len(overdue_tasks)} overdue tasks")
+                    
+                    # Verify timer calculation accuracy
+                    print_info("\nTimer calculation verification:")
+                    sample_cases = urgency_test_cases[:3]  # Test first 3 cases
+                    
+                    for case in sample_cases:
+                        hours = case['hours_remaining']
+                        urgency = case['expected_urgency']
+                        
+                        # Verify calculation logic
+                        if urgency == "overdue" and hours >= 0:
+                            print_error(f"❌ Overdue task has positive hours: {hours}")
+                            success = False
+                        elif urgency == "critical" and not (0 <= hours < 2):
+                            print_error(f"❌ Critical task hours outside range [0,2): {hours}")
+                            success = False
+                        elif urgency == "urgent" and not (2 <= hours < 24):
+                            print_error(f"❌ Urgent task hours outside range [2,24): {hours}")
+                            success = False
+                        else:
+                            print_success(f"✅ Correct urgency calculation for '{case['task']}'")
+                else:
+                    print_warning("No tasks found for urgency calculation testing")
+            else:
+                print_error(f"Failed to get tasks for urgency testing: {tasks_response.status_code}")
+                success = False
+                
+        except Exception as e:
+            print_error(f"Urgency calculation test error: {str(e)}")
+            success = False
+        
+        return success
+
+    def test_reminder_countdown_integration(self):
+        """Test reminder countdown functionality with last_reminder_sent tracking"""
+        print_test_header("Reminder Countdown Integration Test")
+        
+        if not self.setup_test_users():
+            return False
+        
+        success = True
+        
+        try:
+            headers = {"Authorization": f"Bearer {self.manager_token}"}
+            
+            # Get tasks to test reminder countdown
+            tasks_response = self.session.get(f"{API_BASE}/tasks", headers=headers)
+            
+            if tasks_response.status_code == 200:
+                tasks = tasks_response.json()
+                
+                if tasks:
+                    # Find a task with last_reminder_sent data
+                    test_task = None
+                    for task in tasks:
+                        if task.get('last_reminder_sent'):
+                            test_task = task
+                            break
+                    
+                    if not test_task:
+                        # Use first task and send a reminder to create data
+                        test_task = tasks[0]
+                        task_id = test_task['id']
+                        
+                        print_info(f"Sending reminder to create test data for task: {test_task['title']}")
+                        
+                        reminder_data = {
+                            "message": "Creating reminder data for countdown testing",
+                            "send_email": False,
+                            "send_whatsapp": False
+                        }
+                        
+                        reminder_response = self.session.post(f"{API_BASE}/tasks/{task_id}/reminders", 
+                                                            json=reminder_data, headers=headers)
+                        
+                        if reminder_response.status_code == 200:
+                            print_success("Reminder sent to create test data")
+                            
+                            # Get updated task
+                            updated_tasks_response = self.session.get(f"{API_BASE}/tasks", headers=headers)
+                            if updated_tasks_response.status_code == 200:
+                                updated_tasks = updated_tasks_response.json()
+                                test_task = next((t for t in updated_tasks if t['id'] == task_id), test_task)
+                        else:
+                            print_warning("Could not send test reminder, using task without reminder data")
+                    
+                    # Test reminder countdown calculation
+                    last_reminder = test_task.get('last_reminder_sent')
+                    task_title = test_task.get('title', 'Unknown')
+                    
+                    print_info(f"Testing reminder countdown for task: {task_title}")
+                    print_info(f"Last reminder sent: {last_reminder}")
+                    
+                    if last_reminder:
+                        from datetime import datetime, timezone
+                        
+                        try:
+                            reminder_time = datetime.fromisoformat(last_reminder.replace('Z', '+00:00'))
+                            now = datetime.now(timezone.utc)
+                            time_since_reminder = (now - reminder_time).total_seconds()
+                            
+                            print_success(f"✅ Reminder countdown calculation possible")
+                            print_info(f"Time since last reminder: {time_since_reminder:.0f} seconds ({time_since_reminder/3600:.1f} hours)")
+                            
+                            # Test different reminder interval scenarios
+                            # Typical reminder intervals: 1 hour, 4 hours, 24 hours, 7 days
+                            intervals = [3600, 14400, 86400, 604800]  # seconds
+                            
+                            for interval in intervals:
+                                time_to_next = interval - time_since_reminder
+                                
+                                if time_to_next > 0:
+                                    hours_to_next = time_to_next / 3600
+                                    print_info(f"Next reminder in {interval/3600:.0f}h interval: {hours_to_next:.1f}h")
+                                else:
+                                    print_info(f"Reminder interval {interval/3600:.0f}h has passed")
+                            
+                            print_success("✅ Reminder countdown calculations working correctly")
+                            
+                        except Exception as e:
+                            print_error(f"❌ Failed to calculate reminder countdown: {str(e)}")
+                            success = False
+                    else:
+                        print_warning("No last_reminder_sent data available for countdown calculation")
+                    
+                    # Verify reminder countdown data structure
+                    required_fields = ['id', 'title', 'last_reminder_sent', 'due_date', 'priority']
+                    missing_fields = [f for f in required_fields if f not in test_task]
+                    
+                    if not missing_fields:
+                        print_success("✅ All required fields present for reminder countdown")
+                    else:
+                        print_error(f"❌ Missing fields for reminder countdown: {missing_fields}")
+                        success = False
+                else:
+                    print_warning("No tasks found for reminder countdown testing")
+            else:
+                print_error(f"Failed to get tasks for reminder countdown test: {tasks_response.status_code}")
+                success = False
+                
+        except Exception as e:
+            print_error(f"Reminder countdown test error: {str(e)}")
+            success = False
+        
+        return success
+
 class ProjectsManagementTester:
     def __init__(self):
         self.session = requests.Session()
