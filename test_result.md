@@ -608,7 +608,17 @@ test_plan:
   test_all: false
   test_priority: "high_first"
 
-  - task: "Brevo (SendinBlue) Email Service Integration & Enhanced Settings"
+  - task: "Timer Countdown for Tasks & Reminders"
+    implemented: true
+    working: "NA"
+    file: "/app/frontend/src/App.js, /app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "FEATURE ADDED: Implemented comprehensive timer countdown system with: (1) Task Due Date Countdown Timer - Real-time countdown to task deadlines with urgency-based styling (critical/urgent/warning/soon/normal) and animated alerts (2) Task Reminder Countdown Timer - Shows countdown to next reminder with intelligent interval calculation (3) Visual countdown displays on task cards across Tasks, Projects, and Dashboard views (4) Timer utility functions with automatic updates every second (5) Color-coded urgency levels with emoji icons (red for overdue, yellow for soon, green for normal) (6) Backend tracking of last_reminder_sent timestamps for accurate reminder countdowns (7) Integration across all views: Dashboard urgent tasks section, TasksView task cards, ProjectsView project cards."
     implemented: true
     working: true
     file: "/app/backend/server.py, /app/frontend/src/App.js"
