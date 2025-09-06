@@ -1422,7 +1422,9 @@ async def update_email_service_settings(
 ):
     """Update email service configuration (Admin only)"""
     
-    global EMAIL_SERVICE_PROVIDER, mailchimp_service, MAILCHIMP_API_KEY, MAILCHIMP_FROM_EMAIL, MAILCHIMP_FROM_NAME
+    global EMAIL_SERVICE_PROVIDER, mailchimp_service, brevo_service
+    global MAILCHIMP_API_KEY, MAILCHIMP_FROM_EMAIL, MAILCHIMP_FROM_NAME
+    global BREVO_API_KEY, BREVO_FROM_EMAIL, BREVO_FROM_NAME
     
     try:
         # Update environment variables
@@ -1441,16 +1443,35 @@ async def update_email_service_settings(
             os.environ['MAILCHIMP_FROM_NAME'] = settings.mailchimp_from_name
             MAILCHIMP_FROM_NAME = settings.mailchimp_from_name
         
+        if settings.brevo_api_key is not None:
+            os.environ['BREVO_API_KEY'] = settings.brevo_api_key
+            BREVO_API_KEY = settings.brevo_api_key
+        
+        if settings.brevo_from_email is not None:
+            os.environ['BREVO_FROM_EMAIL'] = settings.brevo_from_email
+            BREVO_FROM_EMAIL = settings.brevo_from_email
+        
+        if settings.brevo_from_name is not None:
+            os.environ['BREVO_FROM_NAME'] = settings.brevo_from_name
+            BREVO_FROM_NAME = settings.brevo_from_name
+        
         # Update email service provider
         os.environ['EMAIL_SERVICE_PROVIDER'] = settings.provider
         EMAIL_SERVICE_PROVIDER = settings.provider
         
-        # Reinitialize Mailchimp service if needed
+        # Reinitialize services if needed
         if settings.provider == "mailchimp" and MAILCHIMP_API_KEY and MAILCHIMP_FROM_EMAIL:
             mailchimp_service = MailchimpEmailService(
                 api_key=MAILCHIMP_API_KEY,
                 from_email=MAILCHIMP_FROM_EMAIL,
                 from_name=MAILCHIMP_FROM_NAME
+            )
+        
+        if settings.provider == "brevo" and BREVO_API_KEY and BREVO_FROM_EMAIL:
+            brevo_service = BrevoEmailService(
+                api_key=BREVO_API_KEY,
+                from_email=BREVO_FROM_EMAIL,
+                from_name=BREVO_FROM_NAME
             )
         
         # Return updated status
