@@ -144,7 +144,7 @@ async def setup_demo_data():
                 "description": "Complete redesign of the company's e-commerce platform with modern UI/UX",
                 "deadline": datetime.utcnow() + timedelta(days=45),
                 "manager_id": "manager-001",
-                "team_members": ["member-001", "member-002"],
+                "team_members": ["member-001", "member-002", "member-004"],
                 "created_at": datetime.utcnow(),
                 "updated_at": datetime.utcnow()
             },
