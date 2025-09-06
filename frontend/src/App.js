@@ -2485,40 +2485,84 @@ const Dashboard = ({ user }) => {
 
         {/* Urgent Tasks with Countdown Timers */}
         <div className="mb-8">
-          <h3 className="text-xl font-semibold text-gray-900 mb-4">⏰ Urgent Tasks</h3>
-          <div className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg border border-gray-100 p-6">
+          <h3 className="text-2xl font-bold text-gray-900 mb-6 flex items-center">
+            <span className="mr-3">⏰</span>
+            <span>Urgent Tasks</span>
+            <span className="ml-3 px-3 py-1 bg-red-100 text-red-700 rounded-full text-sm font-semibold">
+              Needs Attention
+            </span>
+          </h3>
+          <div className="bg-white rounded-3xl shadow-xl border border-gray-100 overflow-hidden">
             {tasks.length === 0 ? (
-              <p className="text-gray-500 text-center py-4">No urgent tasks at the moment</p>
+              <div className="p-12 text-center">
+                <div className="text-6xl mb-4">✨</div>
+                <p className="text-gray-500 text-lg font-medium">All caught up!</p>
+                <p className="text-gray-400 text-sm mt-2">No urgent tasks at the moment</p>
+              </div>
             ) : (
-              <div className="space-y-4">
+              <div className="divide-y divide-gray-100">
                 {tasks
-                  .filter(task => task.due_date && new Date(task.due_date) <= new Date(Date.now() + 2 * 24 * 60 * 60 * 1000)) // Tasks due within 2 days
-                  .slice(0, 5) // Show only first 5 urgent tasks
-                  .map((task) => (
-                    <div key={task.id} className="flex items-center justify-between p-4 bg-gray-50 rounded-xl">
-                      <div className="flex-1">
-                        <h4 className="font-semibold text-gray-900">{task.title}</h4>
-                        <p className="text-sm text-gray-600 mt-1">{task.description}</p>
-                        <div className="flex items-center space-x-2 mt-2">
-                          <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold ${getPriorityColor(task.priority)}`}>
-                            {task.priority}
-                          </span>
-                          <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold border ${getStatusColor(task.status)} capitalize`}>
-                            {task.status.replace('_', ' ')}
-                          </span>
+                  .filter(task => task.due_date && new Date(task.due_date) <= new Date(Date.now() + 2 * 24 * 60 * 60 * 1000))
+                  .slice(0, 5)
+                  .map((task, index) => (
+                    <div key={task.id} className="p-6 hover:bg-gradient-to-r hover:from-blue-50 hover:to-purple-50 transition-all duration-300 group">
+                      <div className="flex items-center justify-between">
+                        <div className="flex-1 pr-6">
+                          <div className="flex items-start space-x-4">
+                            {/* Priority Indicator */}
+                            <div className={`w-4 h-4 rounded-full mt-1 ${
+                              task.priority === 'urgent' ? 'bg-gradient-to-br from-red-500 to-pink-600 shadow-red-200 shadow-lg' :
+                              task.priority === 'high' ? 'bg-gradient-to-br from-orange-500 to-red-500 shadow-orange-200 shadow-lg' :
+                              task.priority === 'medium' ? 'bg-gradient-to-br from-yellow-500 to-orange-500 shadow-yellow-200 shadow-lg' :
+                              'bg-gradient-to-br from-green-500 to-blue-500 shadow-blue-200 shadow-lg'
+                            }`}></div>
+                            
+                            <div className="flex-1">
+                              <h4 className="text-lg font-bold text-gray-900 group-hover:text-blue-600 transition-colors duration-200 mb-2">
+                                {task.title}
+                              </h4>
+                              <p className="text-gray-600 text-sm leading-relaxed mb-3 line-clamp-2">
+                                {task.description}
+                              </p>
+                              
+                              {/* Task Meta Info */}
+                              <div className="flex items-center space-x-4 text-xs text-gray-500">
+                                <span className={`inline-flex items-center px-3 py-1 rounded-full font-semibold border-2 ${getStatusColor(task.status)} capitalize`}>
+                                  {task.status === 'completed' && '✅ '}
+                                  {task.status === 'in_progress' && '🔄 '}
+                                  {task.status === 'blocked' && '🚫 '}
+                                  {task.status === 'to_do' && '📝 '}
+                                  {task.status.replace('_', ' ')}
+                                </span>
+                                <span className="flex items-center">
+                                  <span className="mr-1">📅</span>
+                                  Due {new Date(task.due_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
                         </div>
-                      </div>
-                      <div className="ml-4">
-                        <CountdownTimer 
-                          dueDate={task.due_date}
-                          className="mb-2"
-                        />
-                        {(user.role === 'admin' || user.role === 'project_manager') && (
-                          <ReminderCountdown 
-                            lastReminderSent={task.last_reminder_sent}
-                            reminderInterval={24}
+                        
+                        {/* Timer and Actions */}
+                        <div className="flex flex-col items-end space-y-3">
+                          {/* Countdown Timer */}
+                          <CountdownTimer 
+                            dueDate={task.due_date}
+                            className="px-4 py-2 text-sm font-bold shadow-lg"
+                            prefix=""
                           />
-                        )}
+                          
+                          {/* Quick Actions */}
+                          {(user.role === 'admin' || user.role === 'project_manager') && (
+                            <button
+                              onClick={() => setReminderModal({ isOpen: true, task })}
+                              className="px-4 py-2 bg-gradient-to-r from-blue-500 to-blue-600 text-white text-sm font-semibold rounded-xl hover:from-blue-600 hover:to-blue-700 transition-all duration-200 shadow-lg hover:shadow-xl transform hover:scale-105 flex items-center space-x-2"
+                            >
+                              <span>📤</span>
+                              <span>Send Reminder</span>
+                            </button>
+                          )}
+                        </div>
                       </div>
                     </div>
                   ))}
