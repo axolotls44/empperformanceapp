@@ -241,6 +241,12 @@ mailchimp_service = MailchimpEmailService(
     from_name=MAILCHIMP_FROM_NAME
 ) if MAILCHIMP_API_KEY and MAILCHIMP_FROM_EMAIL else None
 
+brevo_service = BrevoEmailService(
+    api_key=BREVO_API_KEY,
+    from_email=BREVO_FROM_EMAIL,
+    from_name=BREVO_FROM_NAME
+) if BREVO_API_KEY and BREVO_FROM_EMAIL else None
+
 # Create the main app without a prefix
 app = FastAPI()
 
