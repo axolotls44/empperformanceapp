@@ -2839,6 +2839,17 @@ const ProjectsView = ({ user }) => {
                       </span>
                     </div>
                     <p className="text-gray-600 text-sm line-clamp-2 mb-4">{project.description}</p>
+                    
+                    {/* Project Deadline Countdown */}
+                    {project.deadline && (
+                      <div className="mb-3">
+                        <CountdownTimer 
+                          dueDate={project.deadline}
+                          prefix="Project due in: "
+                          className="w-full justify-center"
+                        />
+                      </div>
+                    )}
                   </div>
 
                   {/* Progress Section */}
