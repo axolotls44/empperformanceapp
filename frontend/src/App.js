@@ -3223,15 +3223,20 @@ const SettingsView = ({ user }) => {
   const [emailSettings, setEmailSettings] = useState({
     current_provider: 'openai',
     mailchimp_configured: false,
+    brevo_configured: false,
     openai_configured: false,
-    mailchimp_connection_status: null
+    mailchimp_connection_status: null,
+    brevo_connection_status: null
   });
   const [formData, setFormData] = useState({
     provider: 'openai',
     openai_api_key: '',
     mailchimp_api_key: '',
     mailchimp_from_email: '',
-    mailchimp_from_name: 'TaskFlow Pro'
+    mailchimp_from_name: 'TaskFlow Pro',
+    brevo_api_key: '',
+    brevo_from_email: '',
+    brevo_from_name: 'TaskFlow Pro'
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -3251,7 +3256,10 @@ const SettingsView = ({ user }) => {
         openai_api_key: '',
         mailchimp_api_key: '',
         mailchimp_from_email: '',
-        mailchimp_from_name: 'TaskFlow Pro'
+        mailchimp_from_name: 'TaskFlow Pro',
+        brevo_api_key: '',
+        brevo_from_email: '',
+        brevo_from_name: 'TaskFlow Pro'
       });
     } catch (error) {
       setMessage({ type: 'error', text: 'Failed to load email settings' });
@@ -3273,7 +3281,8 @@ const SettingsView = ({ user }) => {
       setFormData(prev => ({
         ...prev,
         openai_api_key: '',
-        mailchimp_api_key: ''
+        mailchimp_api_key: '',
+        brevo_api_key: ''
       }));
     } catch (error) {
       setMessage({ type: 'error', text: error.response?.data?.detail || 'Failed to update settings' });
@@ -3362,7 +3371,7 @@ const SettingsView = ({ user }) => {
             {/* Current Status */}
             <div className="mb-8">
               <h4 className="text-lg font-semibold mb-4 text-gray-900">Current Configuration</h4>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <div className="bg-gray-50 p-4 rounded-lg">
                   <div className="text-sm text-gray-600 mb-1">Active Provider</div>
                   <div className="font-semibold text-gray-900 capitalize">
@@ -3386,6 +3395,19 @@ const SettingsView = ({ user }) => {
                       emailSettings.mailchimp_connection_status === 'connected' ? 'Connected' :
                       emailSettings.mailchimp_connection_status === 'disconnected' ? 'Disconnected' :
                       emailSettings.mailchimp_connection_status === 'not_configured' ? 'Not Configured' :
+                      'Error'
+                    }
+                  </div>
+                </div>
+                <div className="bg-gray-50 p-4 rounded-lg">
+                  <div className="text-sm text-gray-600 mb-1">Brevo Status</div>
+                  <div className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold ${
+                    getStatusColor(emailSettings.brevo_connection_status)
+                  }`}>
+                    {getStatusIcon(emailSettings.brevo_connection_status)} {
+                      emailSettings.brevo_connection_status === 'connected' ? 'Connected' :
+                      emailSettings.brevo_connection_status === 'disconnected' ? 'Disconnected' :
+                      emailSettings.brevo_connection_status === 'not_configured' ? 'Not Configured' :
                       'Error'
                     }
                   </div>
@@ -3424,6 +3446,17 @@ const SettingsView = ({ user }) => {
                       className="mr-3 text-blue-600"
                     />
                     <span className="text-gray-700">Mailchimp Transactional (Professional email service)</span>
+                  </label>
+                  <label className="flex items-center">
+                    <input
+                      type="radio"
+                      name="provider"
+                      value="brevo"
+                      checked={formData.provider === 'brevo'}
+                      onChange={(e) => setFormData({...formData, provider: e.target.value})}
+                      className="mr-3 text-blue-600"
+                    />
+                    <span className="text-gray-700">Brevo (SendinBlue) (High-deliverability email service)</span>
                   </label>
                 </div>
               </div>
@@ -3499,6 +3532,57 @@ const SettingsView = ({ user }) => {
                 </div>
               </div>
 
+              {/* Brevo Configuration */}
+              <div className="bg-green-50 p-4 rounded-lg">
+                <h5 className="font-semibold text-green-900 mb-3">📬 Brevo (SendinBlue) Configuration</h5>
+                <div className="space-y-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Brevo API Key
+                    </label>
+                    <input
+                      type="password"
+                      value={formData.brevo_api_key}
+                      onChange={(e) => setFormData({...formData, brevo_api_key: e.target.value})}
+                      placeholder="xkeysib-xxxxxxxxxxxxxxxx"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"
+                    />
+                    <p className="text-xs text-gray-600 mt-1">
+                      Leave empty to keep existing key. Get your API key from <a href="https://app.brevo.com/settings/keys/api" target="_blank" rel="noopener noreferrer" className="text-green-600 underline">Brevo Dashboard</a>
+                    </p>
+                  </div>
+                  
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      From Email Address
+                    </label>
+                    <input
+                      type="email"
+                      value={formData.brevo_from_email}
+                      onChange={(e) => setFormData({...formData, brevo_from_email: e.target.value})}
+                      placeholder="noreply@yourdomain.com"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"
+                    />
+                    <p className="text-xs text-gray-600 mt-1">
+                      Must be a verified email address in your Brevo account
+                    </p>
+                  </div>
+                  
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      From Name
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.brevo_from_name}
+                      onChange={(e) => setFormData({...formData, brevo_from_name: e.target.value})}
+                      placeholder="TaskFlow Pro"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"
+                    />
+                  </div>
+                </div>
+              </div>
+
               {/* Action Buttons */}
               <div className="flex flex-col sm:flex-row gap-3 pt-4">
                 <button
@@ -3518,7 +3602,7 @@ const SettingsView = ({ user }) => {
                 
                 <button
                   onClick={handleTestEmail}
-                  disabled={testing || (!emailSettings.openai_configured && emailSettings.mailchimp_connection_status !== 'connected')}
+                  disabled={testing || (!emailSettings.openai_configured && emailSettings.mailchimp_connection_status !== 'connected' && emailSettings.brevo_connection_status !== 'connected')}
                   className="flex-1 px-6 py-3 bg-gradient-to-r from-green-600 to-teal-600 text-white rounded-xl hover:from-green-700 hover:to-teal-700 font-semibold transition duration-200 shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {testing ? (
@@ -3541,7 +3625,8 @@ const SettingsView = ({ user }) => {
           <div className="text-sm text-blue-800 space-y-2">
             <p><strong>OpenAI Service:</strong> Uses GPT models to generate and send emails. Requires valid OpenAI API key with credits.</p>
             <p><strong>Mailchimp Transactional:</strong> Professional email service with high deliverability, tracking, and analytics. Requires verified domain.</p>
-            <p><strong>Recommendation:</strong> Use Mailchimp for production environments and OpenAI for development/testing.</p>
+            <p><strong>Brevo (SendinBlue):</strong> High-deliverability email service with excellent inbox placement and detailed analytics. Requires verified email address.</p>
+            <p><strong>Recommendation:</strong> Use Brevo or Mailchimp for production environments and OpenAI for development/testing.</p>
           </div>
         </div>
       </div>
