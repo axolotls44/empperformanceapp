@@ -41,9 +41,15 @@ def print_warning(message):
 def print_info(message):
     print(f"{Colors.BLUE}ℹ️  {message}{Colors.ENDC}")
 
-class ProfileUpdateTester:
+class ProjectsManagementTester:
     def __init__(self):
         self.session = requests.Session()
+        self.admin_token = None
+        self.manager_token = None
+        self.member_token = None
+        self.admin_user = None
+        self.manager_user = None
+        self.member_user = None
         
     def login_user(self, username, password):
         """Login and get JWT token"""
@@ -57,7 +63,7 @@ class ProfileUpdateTester:
                 data = response.json()
                 token = data['access_token']
                 user = data['user']
-                print_success(f"Login successful for {username}")
+                print_success(f"Login successful for {username} ({user['role']})")
                 return token, user
             else:
                 print_error(f"Login failed for {username}: {response.status_code} - {response.text}")
@@ -66,269 +72,506 @@ class ProfileUpdateTester:
             print_error(f"Login error for {username}: {str(e)}")
             return None, None
 
-    def test_authentication_required(self):
-        """Test that PUT /users/me requires authentication"""
-        print_test_header("Authentication Required Test")
+    def setup_test_users(self):
+        """Setup test users for role-based testing"""
+        print_test_header("Setting Up Test Users")
         
-        try:
-            # Test without token
-            response = self.session.put(f"{API_BASE}/users/me", json={
-                "username": "testuser",
-                "email": "test@example.com",
-                "password": "newpass123",
-                "role": "team_member",
-                "full_name": "Test User"
-            })
-            
-            if response.status_code in [401, 403]:
-                print_success(f"Correctly requires authentication ({response.status_code})")
-                return True
-            else:
-                print_error(f"Expected 401 or 403, got {response.status_code}")
-                return False
-                
-        except Exception as e:
-            print_error(f"Authentication test error: {str(e)}")
+        # Login with demo accounts
+        self.admin_token, self.admin_user = self.login_user("admin", "admin123")
+        self.manager_token, self.manager_user = self.login_user("manager", "manager123")
+        self.member_token, self.member_user = self.login_user("member", "member123")
+        
+        if not all([self.admin_token, self.manager_token, self.member_token]):
+            print_error("Failed to login with demo accounts")
             return False
+            
+        print_success("All demo accounts logged in successfully")
+        return True
 
-    def test_get_current_user_profile(self):
-        """Test GET /users/me endpoint"""
-        print_test_header("Get Current User Profile Test")
+    def test_get_projects_role_based_access(self):
+        """Test GET /api/projects with role-based filtering"""
+        print_test_header("Role-based Project Access Test")
         
-        token, original_user = self.login_user("member", "member123")
-        if not token:
+        if not self.setup_test_users():
             return False
-            
-        headers = {"Authorization": f"Bearer {token}"}
         
+        success = True
+        
+        # Test Admin access - should see all projects
         try:
-            response = self.session.get(f"{API_BASE}/users/me", headers=headers)
+            headers = {"Authorization": f"Bearer {self.admin_token}"}
+            response = self.session.get(f"{API_BASE}/projects", headers=headers)
             
             if response.status_code == 200:
-                user_profile = response.json()
+                admin_projects = response.json()
+                print_success(f"Admin sees {len(admin_projects)} projects (should see all)")
                 
-                # Verify profile data
-                if user_profile['username'] == original_user['username']:
-                    print_success(f"Profile retrieved successfully for {user_profile['username']}")
-                    print_info(f"User ID: {user_profile['id']}")
-                    print_info(f"Email: {user_profile['email']}")
-                    print_info(f"Role: {user_profile['role']}")
-                    print_info(f"Full Name: {user_profile['full_name']}")
-                    return True
-                else:
-                    print_error("Profile data mismatch")
-                    return False
+                # Verify project structure
+                if admin_projects:
+                    project = admin_projects[0]
+                    required_fields = ['id', 'name', 'description', 'manager_name', 'team_member_names', 'task_count', 'completed_tasks']
+                    for field in required_fields:
+                        if field not in project:
+                            print_error(f"Missing field '{field}' in project response")
+                            success = False
+                        else:
+                            print_success(f"Project has required field: {field}")
+                            
+                    print_info(f"Sample project: {project['name']} (Manager: {project['manager_name']}, Tasks: {project['task_count']})")
             else:
-                print_error(f"Get profile failed: {response.status_code} - {response.text}")
-                return False
+                print_error(f"Admin project access failed: {response.status_code}")
+                success = False
                 
         except Exception as e:
-            print_error(f"Get profile test error: {str(e)}")
-            return False
-
-    def test_profile_update_basic(self):
-        """Test basic profile update functionality"""
-        print_test_header("Basic Profile Update Test")
+            print_error(f"Admin project test error: {str(e)}")
+            success = False
         
-        # Login with a fresh member account
-        token, original_user = self.login_user("member", "member123")
-        if not token:
-            return False
-            
-        headers = {"Authorization": f"Bearer {token}"}
-        
+        # Test Project Manager access - should see only managed projects
         try:
-            # Test updating profile with new data (keeping same username/email to avoid conflicts)
-            timestamp = datetime.now().strftime("%H%M%S")
-            update_data = {
-                "username": original_user['username'],  # Keep same username
-                "email": original_user['email'],        # Keep same email
-                "password": "member123",                # Keep same password
-                "role": original_user['role'],          # Keep original role
-                "full_name": f"{original_user['full_name']} - Updated {timestamp}",
-                "phone_number": f"+1555000{timestamp[-3:]}"
+            headers = {"Authorization": f"Bearer {self.manager_token}"}
+            response = self.session.get(f"{API_BASE}/projects", headers=headers)
+            
+            if response.status_code == 200:
+                manager_projects = response.json()
+                print_success(f"Project Manager sees {len(manager_projects)} projects (only managed ones)")
+                
+                # Verify all projects are managed by this manager
+                for project in manager_projects:
+                    if project['manager_id'] != self.manager_user['id']:
+                        print_error(f"Project Manager sees project not managed by them: {project['name']}")
+                        success = False
+                    else:
+                        print_success(f"Correctly shows managed project: {project['name']}")
+            else:
+                print_error(f"Manager project access failed: {response.status_code}")
+                success = False
+                
+        except Exception as e:
+            print_error(f"Manager project test error: {str(e)}")
+            success = False
+        
+        # Test Team Member access - should see only assigned projects
+        try:
+            headers = {"Authorization": f"Bearer {self.member_token}"}
+            response = self.session.get(f"{API_BASE}/projects", headers=headers)
+            
+            if response.status_code == 200:
+                member_projects = response.json()
+                print_success(f"Team Member sees {len(member_projects)} projects (only assigned ones)")
+                
+                # Verify all projects have this member in team_members
+                for project in member_projects:
+                    if self.member_user['id'] not in project['team_members']:
+                        print_error(f"Team Member sees project they're not assigned to: {project['name']}")
+                        success = False
+                    else:
+                        print_success(f"Correctly shows assigned project: {project['name']}")
+            else:
+                print_error(f"Member project access failed: {response.status_code}")
+                success = False
+                
+        except Exception as e:
+            print_error(f"Member project test error: {str(e)}")
+            success = False
+        
+        return success
+
+    def test_create_project(self):
+        """Test POST /api/projects - Project creation with team member assignment"""
+        print_test_header("Project Creation Test")
+        
+        if not self.setup_test_users():
+            return False
+        
+        success = True
+        timestamp = datetime.now().strftime("%H%M%S")
+        
+        # Test Admin creating project
+        try:
+            headers = {"Authorization": f"Bearer {self.admin_token}"}
+            project_data = {
+                "name": f"Test Project Admin {timestamp}",
+                "description": "Test project created by admin for role-based testing",
+                "deadline": "2024-12-31T23:59:59Z",
+                "manager_id": self.manager_user['id']
             }
             
-            response = self.session.put(f"{API_BASE}/users/me", 
-                                      json=update_data, 
-                                      headers=headers)
+            response = self.session.post(f"{API_BASE}/projects", json=project_data, headers=headers)
             
             if response.status_code == 200:
-                updated_user = response.json()
+                created_project = response.json()
+                print_success(f"Admin successfully created project: {created_project['name']}")
+                print_info(f"Project ID: {created_project['id']}")
+                print_info(f"Manager ID: {created_project['manager_id']}")
+                
+                # Store for later tests
+                self.test_project_id = created_project['id']
+            else:
+                print_error(f"Admin project creation failed: {response.status_code} - {response.text}")
+                success = False
+                
+        except Exception as e:
+            print_error(f"Admin project creation error: {str(e)}")
+            success = False
+        
+        # Test Project Manager creating project (should auto-assign as manager)
+        try:
+            headers = {"Authorization": f"Bearer {self.manager_token}"}
+            project_data = {
+                "name": f"Test Project Manager {timestamp}",
+                "description": "Test project created by project manager",
+                "deadline": "2024-12-31T23:59:59Z"
+            }
+            
+            response = self.session.post(f"{API_BASE}/projects", json=project_data, headers=headers)
+            
+            if response.status_code == 200:
+                created_project = response.json()
+                print_success(f"Manager successfully created project: {created_project['name']}")
+                
+                # Verify manager is auto-assigned
+                if created_project['manager_id'] == self.manager_user['id']:
+                    print_success("Manager correctly auto-assigned as project manager")
+                else:
+                    print_error(f"Manager not auto-assigned: expected {self.manager_user['id']}, got {created_project['manager_id']}")
+                    success = False
+            else:
+                print_error(f"Manager project creation failed: {response.status_code} - {response.text}")
+                success = False
+                
+        except Exception as e:
+            print_error(f"Manager project creation error: {str(e)}")
+            success = False
+        
+        # Test Team Member creating project (should fail)
+        try:
+            headers = {"Authorization": f"Bearer {self.member_token}"}
+            project_data = {
+                "name": f"Test Project Member {timestamp}",
+                "description": "Test project created by team member (should fail)",
+                "deadline": "2024-12-31T23:59:59Z"
+            }
+            
+            response = self.session.post(f"{API_BASE}/projects", json=project_data, headers=headers)
+            
+            if response.status_code == 403:
+                print_success("Team Member correctly blocked from creating projects (403 Forbidden)")
+            else:
+                print_error(f"Team Member should be blocked from creating projects, got {response.status_code}")
+                success = False
+                
+        except Exception as e:
+            print_error(f"Member project creation test error: {str(e)}")
+            success = False
+        
+        return success
+
+    def test_update_project(self):
+        """Test PUT /api/projects/{project_id} - Project updates"""
+        print_test_header("Project Update Test")
+        
+        if not hasattr(self, 'test_project_id'):
+            print_error("No test project available for update test")
+            return False
+        
+        success = True
+        timestamp = datetime.now().strftime("%H%M%S")
+        
+        # Test Admin updating project
+        try:
+            headers = {"Authorization": f"Bearer {self.admin_token}"}
+            update_data = {
+                "name": f"Updated Project Admin {timestamp}",
+                "description": "Updated by admin for testing"
+            }
+            
+            response = self.session.put(f"{API_BASE}/projects/{self.test_project_id}", 
+                                      json=update_data, headers=headers)
+            
+            if response.status_code == 200:
+                updated_project = response.json()
+                print_success(f"Admin successfully updated project: {updated_project['name']}")
                 
                 # Verify updates
-                success = True
-                if updated_user['full_name'] != update_data['full_name']:
-                    print_error(f"Full name not updated: expected {update_data['full_name']}, got {updated_user['full_name']}")
-                    success = False
+                if updated_project['name'] == update_data['name']:
+                    print_success("Project name correctly updated")
                 else:
-                    print_success(f"Full name updated: {updated_user['full_name']}")
-                    
-                if updated_user['phone_number'] != update_data['phone_number']:
-                    print_error(f"Phone number not updated: expected {update_data['phone_number']}, got {updated_user['phone_number']}")
+                    print_error(f"Project name not updated correctly")
                     success = False
-                else:
-                    print_success(f"Phone number updated: {updated_user['phone_number']}")
-                
-                # Verify role is preserved
-                if updated_user['role'] != original_user['role']:
-                    print_error(f"Role changed unexpectedly: {original_user['role']} -> {updated_user['role']}")
-                    success = False
-                else:
-                    print_success(f"Role correctly preserved: {updated_user['role']}")
-                
-                return success
             else:
-                print_error(f"Profile update failed: {response.status_code} - {response.text}")
-                return False
+                print_error(f"Admin project update failed: {response.status_code} - {response.text}")
+                success = False
                 
         except Exception as e:
-            print_error(f"Profile update test error: {str(e)}")
-            return False
-
-    def test_password_update(self):
-        """Test password update functionality"""
-        print_test_header("Password Update Test")
+            print_error(f"Admin project update error: {str(e)}")
+            success = False
         
-        # Create a test user first
-        timestamp = datetime.now().strftime("%H%M%S")
-        test_username = f"testuser_{timestamp}"
-        test_password = "testpass123"
-        new_password = "newpass456"
-        
-        # Register test user
+        # Test Project Manager updating their own project
         try:
-            register_data = {
-                "username": test_username,
-                "email": f"{test_username}@taskflow.com",
-                "password": test_password,
-                "role": "team_member",
-                "full_name": "Test User"
-            }
-            
-            response = self.session.post(f"{API_BASE}/auth/register", json=register_data)
-            if response.status_code != 200:
-                print_error(f"Failed to create test user: {response.status_code}")
-                return False
-                
-            print_success(f"Test user created: {test_username}")
-            
-            # Login with test user
-            token, user = self.login_user(test_username, test_password)
-            if not token:
-                return False
-                
-            headers = {"Authorization": f"Bearer {token}"}
-            
-            # Update password
+            headers = {"Authorization": f"Bearer {self.manager_token}"}
             update_data = {
-                "username": user['username'],
-                "email": user['email'],
-                "password": new_password,
-                "role": user['role'],
-                "full_name": user['full_name']
+                "description": f"Updated by manager {timestamp}"
             }
             
-            response = self.session.put(f"{API_BASE}/users/me", 
-                                      json=update_data, 
-                                      headers=headers)
+            response = self.session.put(f"{API_BASE}/projects/{self.test_project_id}", 
+                                      json=update_data, headers=headers)
             
             if response.status_code == 200:
-                print_success("Password update request successful")
-                
-                # Test login with new password
-                new_token, _ = self.login_user(test_username, new_password)
-                if new_token:
-                    print_success("Password successfully updated and hashed")
-                    return True
-                else:
-                    print_error("Password update failed - cannot login with new password")
-                    return False
+                print_success("Manager successfully updated their managed project")
             else:
-                print_error(f"Password update failed: {response.status_code} - {response.text}")
+                print_error(f"Manager project update failed: {response.status_code} - {response.text}")
+                success = False
+                
+        except Exception as e:
+            print_error(f"Manager project update error: {str(e)}")
+            success = False
+        
+        # Test Team Member updating project (should fail)
+        try:
+            headers = {"Authorization": f"Bearer {self.member_token}"}
+            update_data = {
+                "description": "Updated by team member (should fail)"
+            }
+            
+            response = self.session.put(f"{API_BASE}/projects/{self.test_project_id}", 
+                                      json=update_data, headers=headers)
+            
+            if response.status_code == 403:
+                print_success("Team Member correctly blocked from updating projects (403 Forbidden)")
+            else:
+                print_error(f"Team Member should be blocked from updating projects, got {response.status_code}")
+                success = False
+                
+        except Exception as e:
+            print_error(f"Member project update test error: {str(e)}")
+            success = False
+        
+        return success
+
+    def test_delete_project(self):
+        """Test DELETE /api/projects/{project_id} - Project deletion"""
+        print_test_header("Project Deletion Test")
+        
+        if not hasattr(self, 'test_project_id'):
+            print_error("No test project available for deletion test")
+            return False
+        
+        success = True
+        
+        # Test Team Member deleting project (should fail)
+        try:
+            headers = {"Authorization": f"Bearer {self.member_token}"}
+            response = self.session.delete(f"{API_BASE}/projects/{self.test_project_id}", headers=headers)
+            
+            if response.status_code == 403:
+                print_success("Team Member correctly blocked from deleting projects (403 Forbidden)")
+            else:
+                print_error(f"Team Member should be blocked from deleting projects, got {response.status_code}")
+                success = False
+                
+        except Exception as e:
+            print_error(f"Member project deletion test error: {str(e)}")
+            success = False
+        
+        # Test Project Manager deleting their own project
+        try:
+            headers = {"Authorization": f"Bearer {self.manager_token}"}
+            response = self.session.delete(f"{API_BASE}/projects/{self.test_project_id}", headers=headers)
+            
+            if response.status_code == 200:
+                print_success("Manager successfully deleted their managed project")
+                
+                # Verify project is deleted
+                get_response = self.session.get(f"{API_BASE}/projects/{self.test_project_id}", headers=headers)
+                if get_response.status_code == 404:
+                    print_success("Project correctly deleted (404 Not Found)")
+                else:
+                    print_warning(f"Project deletion verification unclear: {get_response.status_code}")
+            else:
+                print_error(f"Manager project deletion failed: {response.status_code} - {response.text}")
+                success = False
+                
+        except Exception as e:
+            print_error(f"Manager project deletion error: {str(e)}")
+            success = False
+        
+        return success
+
+    def test_team_member_management(self):
+        """Test team member assignment functionality"""
+        print_test_header("Team Member Management Test")
+        
+        if not self.setup_test_users():
+            return False
+        
+        success = True
+        timestamp = datetime.now().strftime("%H%M%S")
+        
+        # Create a test project first
+        try:
+            headers = {"Authorization": f"Bearer {self.admin_token}"}
+            project_data = {
+                "name": f"Team Management Test {timestamp}",
+                "description": "Test project for team member management",
+                "manager_id": self.manager_user['id']
+            }
+            
+            response = self.session.post(f"{API_BASE}/projects", json=project_data, headers=headers)
+            
+            if response.status_code == 200:
+                test_project = response.json()
+                project_id = test_project['id']
+                print_success(f"Created test project for team management: {test_project['name']}")
+            else:
+                print_error(f"Failed to create test project: {response.status_code}")
                 return False
                 
         except Exception as e:
-            print_error(f"Password update test error: {str(e)}")
+            print_error(f"Test project creation error: {str(e)}")
             return False
-
-    def test_duplicate_prevention(self):
-        """Test duplicate username/email prevention"""
-        print_test_header("Duplicate Prevention Test")
         
-        # Get existing user data
-        token, user = self.login_user("member", "member123")
-        if not token:
-            return False
+        # Test adding team member
+        try:
+            headers = {"Authorization": f"Bearer {self.manager_token}"}
+            response = self.session.put(
+                f"{API_BASE}/projects/{project_id}/team-members",
+                params={"user_id": self.member_user['id'], "action": "add"},
+                headers=headers
+            )
             
-        # Create a new test user
-        timestamp = datetime.now().strftime("%H%M%S")
-        test_username = f"testuser2_{timestamp}"
+            if response.status_code == 200:
+                print_success("Manager successfully added team member to project")
+                
+                # Verify team member can now see the project
+                member_headers = {"Authorization": f"Bearer {self.member_token}"}
+                projects_response = self.session.get(f"{API_BASE}/projects", headers=member_headers)
+                
+                if projects_response.status_code == 200:
+                    member_projects = projects_response.json()
+                    project_found = any(p['id'] == project_id for p in member_projects)
+                    
+                    if project_found:
+                        print_success("Team member can now see assigned project")
+                    else:
+                        print_error("Team member cannot see assigned project")
+                        success = False
+                else:
+                    print_error(f"Failed to verify team member project access: {projects_response.status_code}")
+                    success = False
+            else:
+                print_error(f"Failed to add team member: {response.status_code} - {response.text}")
+                success = False
+                
+        except Exception as e:
+            print_error(f"Team member addition error: {str(e)}")
+            success = False
+        
+        # Test removing team member
+        try:
+            headers = {"Authorization": f"Bearer {self.manager_token}"}
+            response = self.session.put(
+                f"{API_BASE}/projects/{project_id}/team-members",
+                params={"user_id": self.member_user['id'], "action": "remove"},
+                headers=headers
+            )
+            
+            if response.status_code == 200:
+                print_success("Manager successfully removed team member from project")
+            else:
+                print_error(f"Failed to remove team member: {response.status_code} - {response.text}")
+                success = False
+                
+        except Exception as e:
+            print_error(f"Team member removal error: {str(e)}")
+            success = False
+        
+        # Clean up test project
+        try:
+            headers = {"Authorization": f"Bearer {self.admin_token}"}
+            self.session.delete(f"{API_BASE}/projects/{project_id}", headers=headers)
+        except:
+            pass  # Ignore cleanup errors
+        
+        return success
+
+    def test_project_data_enrichment(self):
+        """Test that projects return enriched data (task counts, team member names, etc.)"""
+        print_test_header("Project Data Enrichment Test")
+        
+        if not self.setup_test_users():
+            return False
+        
+        success = True
         
         try:
-            # Register new test user
-            register_data = {
-                "username": test_username,
-                "email": f"{test_username}@taskflow.com",
-                "password": "testpass123",
-                "role": "team_member",
-                "full_name": "Test User 2"
-            }
+            headers = {"Authorization": f"Bearer {self.admin_token}"}
+            response = self.session.get(f"{API_BASE}/projects", headers=headers)
             
-            response = self.session.post(f"{API_BASE}/auth/register", json=register_data)
-            if response.status_code != 200:
-                print_error(f"Failed to create test user: {response.status_code}")
-                return False
+            if response.status_code == 200:
+                projects = response.json()
                 
-            # Login with new test user
-            test_token, test_user = self.login_user(test_username, "testpass123")
-            if not test_token:
-                return False
-                
-            headers = {"Authorization": f"Bearer {test_token}"}
-            
-            # Try to update with existing member's username
-            update_data = {
-                "username": user['username'],  # Existing username
-                "email": test_user['email'],
-                "password": "testpass123",
-                "role": test_user['role'],
-                "full_name": test_user['full_name']
-            }
-            
-            response = self.session.put(f"{API_BASE}/users/me", 
-                                      json=update_data, 
-                                      headers=headers)
-            
-            if response.status_code == 400:
-                print_success("Correctly prevents duplicate username (400 Bad Request)")
-                return True
+                if projects:
+                    project = projects[0]
+                    
+                    # Check for enriched fields
+                    enriched_fields = {
+                        'manager_name': 'Manager name',
+                        'team_member_names': 'Team member names',
+                        'task_count': 'Task count',
+                        'completed_tasks': 'Completed tasks count'
+                    }
+                    
+                    for field, description in enriched_fields.items():
+                        if field in project:
+                            print_success(f"Project includes {description}: {project[field]}")
+                        else:
+                            print_error(f"Project missing {description}")
+                            success = False
+                    
+                    # Verify data types
+                    if isinstance(project.get('task_count'), int):
+                        print_success(f"Task count is integer: {project['task_count']}")
+                    else:
+                        print_error(f"Task count should be integer, got {type(project.get('task_count'))}")
+                        success = False
+                    
+                    if isinstance(project.get('team_member_names'), list):
+                        print_success(f"Team member names is list: {project['team_member_names']}")
+                    else:
+                        print_error(f"Team member names should be list, got {type(project.get('team_member_names'))}")
+                        success = False
+                        
+                else:
+                    print_warning("No projects found to test data enrichment")
             else:
-                print_error(f"Should prevent duplicate username, got {response.status_code}")
-                return False
+                print_error(f"Failed to get projects for enrichment test: {response.status_code}")
+                success = False
                 
         except Exception as e:
-            print_error(f"Duplicate prevention test error: {str(e)}")
-            return False
+            print_error(f"Project data enrichment test error: {str(e)}")
+            success = False
+        
+        return success
 
 def main():
     print(f"{Colors.BOLD}{Colors.BLUE}")
     print("=" * 80)
-    print("TaskFlow Pro - Profile Update Functionality Test Suite")
+    print("TaskFlow Pro - Comprehensive Projects Management Test Suite")
     print("=" * 80)
     print(f"{Colors.ENDC}")
     
     print_info(f"Testing against: {API_BASE}")
     
-    tester = ProfileUpdateTester()
+    tester = ProjectsManagementTester()
     
-    # Run focused tests for profile update functionality
+    # Run comprehensive tests for projects management with role-based access
     tests = [
-        ("Authentication Required", tester.test_authentication_required),
-        ("Get Current User Profile", tester.test_get_current_user_profile),
-        ("Basic Profile Update", tester.test_profile_update_basic),
-        ("Password Update", tester.test_password_update),
-        ("Duplicate Prevention", tester.test_duplicate_prevention),
+        ("Role-based Project Access", tester.test_get_projects_role_based_access),
+        ("Project Creation", tester.test_create_project),
+        ("Project Updates", tester.test_update_project),
+        ("Project Deletion", tester.test_delete_project),
+        ("Team Member Management", tester.test_team_member_management),
+        ("Project Data Enrichment", tester.test_project_data_enrichment),
     ]
     
     results = []
@@ -358,7 +601,7 @@ def main():
     print(f"\n{Colors.BOLD}Results: {passed}/{total} tests passed{Colors.ENDC}")
     
     if passed == total:
-        print_success("🎉 All profile update tests PASSED!")
+        print_success("🎉 All projects management tests PASSED!")
         return True
     else:
         print_error(f"❌ {total - passed} tests FAILED")
