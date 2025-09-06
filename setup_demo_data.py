@@ -351,6 +351,27 @@ async def setup_demo_data():
         print("Team Member: member / member123")
         print("Team Member: bob / bob123")
         print("Team Member: carol / carol123")
+        print("Team Member: sudhakar / sudhakar123 (for notification testing)")
+        print("\n📧 Email Test Data:")
+        print("- admin@taskflowpro.com")
+        print("- manager@taskflowpro.com")
+        print("- sudhakar.jadhav2012@gmail.com (real email for testing)")
+        print("\n📱 Phone Numbers for WhatsApp Testing:")
+        print("- Admin: +1-555-0001")
+        print("- Manager: +1-555-0101")
+        print("- Sudhakar: +91-9527074444 (real number)")
+        
+        # Create summary statistics
+        total_users = len(users)
+        total_projects = len(projects)
+        total_tasks = len(tasks)
+        
+        print(f"\n📊 Data Summary:")
+        print(f"- {total_users} users created")
+        print(f"- {total_projects} projects created")
+        print(f"- {total_tasks} tasks created")
+        print(f"- All users have phone numbers for notification testing")
+        print(f"- Sudhakar has real email/phone for actual notification delivery")
         
     except Exception as e:
         print(f"❌ Error setting up demo data: {e}")
