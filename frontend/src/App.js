@@ -2337,6 +2337,8 @@ const Dashboard = ({ user }) => {
   const [stats, setStats] = useState({});
   const [tasks, setTasks] = useState([]);
   const [projects, setProjects] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [reminderModal, setReminderModal] = useState({ isOpen: false, task: null });
 
   // Helper functions for task styling
   const getStatusColor = (status) => {
