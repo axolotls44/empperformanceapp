@@ -1060,9 +1060,34 @@ class EmailServiceResponse(BaseModel):
 
 # Notification Service Functions
 async def send_email_notification(to_email: str, subject: str, message: str, task_details: Dict = None) -> bool:
-    """Send email notification using configured email service (OpenAI or Mailchimp)"""
+    """Send email notification using configured email service (OpenAI, Mailchimp, or Brevo)"""
     
-    # Try Mailchimp first if configured
+    # Try Brevo first if configured and selected
+    if EMAIL_SERVICE_PROVIDER == "brevo" and brevo_service and brevo_service.api_instance:
+        try:
+            # Create rich HTML email content
+            html_content = create_email_html_content(subject, message, task_details)
+            
+            result = await brevo_service.send_email(
+                recipients=[{"email": to_email, "name": to_email.split('@')[0]}],
+                subject=subject,
+                html_content=html_content,
+                tags=["task_reminder", "taskflow_pro"],
+                metadata={
+                    "task_id": task_details.get("id") if task_details else None,
+                    "sent_at": datetime.now(timezone.utc).isoformat(),
+                    "service": "brevo"
+                }
+            )
+            
+            logging.info(f"Brevo email sent successfully to {to_email}")
+            return result.get("success", False)
+            
+        except Exception as e:
+            logging.error(f"Brevo email failed, falling back to Mailchimp: {str(e)}")
+            # Fall back to Mailchimp if Brevo fails
+    
+    # Try Mailchimp second if configured and selected
     if EMAIL_SERVICE_PROVIDER == "mailchimp" and mailchimp_service and mailchimp_service.client:
         try:
             # Create rich HTML email content
@@ -1087,7 +1112,7 @@ async def send_email_notification(to_email: str, subject: str, message: str, tas
             logging.error(f"Mailchimp email failed, falling back to OpenAI: {str(e)}")
             # Fall back to OpenAI if Mailchimp fails
     
-    # Use OpenAI service (existing implementation)
+    # Use OpenAI service (existing implementation) as final fallback
     try:
         emergent_key = os.environ.get('EMERGENT_LLM_KEY')
         if not emergent_key:
