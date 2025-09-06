@@ -296,6 +296,47 @@ async def setup_demo_data():
                 "due_date": datetime.utcnow() + timedelta(days=20),
                 "created_at": datetime.utcnow(),
                 "updated_at": datetime.utcnow()
+            },
+            
+            # Additional tasks for Sudhakar (for notification testing)
+            {
+                "id": "task-010",
+                "title": "Email Service Integration Testing",
+                "description": "Test Brevo, Mailchimp, and OpenAI email integration for notifications",
+                "project_id": "project-001",
+                "assigned_to": "member-004",  # Sudhakar
+                "assigned_by": "manager-001",
+                "status": "in_progress",
+                "priority": "high",
+                "due_date": datetime.utcnow() + timedelta(days=3),
+                "created_at": datetime.utcnow(),
+                "updated_at": datetime.utcnow()
+            },
+            {
+                "id": "task-011",
+                "title": "WhatsApp Notification Setup",
+                "description": "Configure and test WhatsApp notification system for task reminders",
+                "project_id": "project-002",
+                "assigned_to": "member-004",  # Sudhakar
+                "assigned_by": "manager-002",
+                "status": "to_do",
+                "priority": "urgent",
+                "due_date": datetime.utcnow() + timedelta(days=1),
+                "created_at": datetime.utcnow(),
+                "updated_at": datetime.utcnow()
+            },
+            {
+                "id": "task-012",
+                "title": "Profile Management Enhancement",
+                "description": "Test and validate profile update functionality with phone numbers",
+                "project_id": "project-003",
+                "assigned_to": "member-004",  # Sudhakar
+                "assigned_by": "manager-001",
+                "status": "to_do",
+                "priority": "medium",
+                "due_date": datetime.utcnow() + timedelta(days=5),
+                "created_at": datetime.utcnow(),
+                "updated_at": datetime.utcnow()
             }
         ]
         
