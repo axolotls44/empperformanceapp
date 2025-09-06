@@ -2172,20 +2172,321 @@ const UsersView = ({ user }) => {
 };
 
 const ProjectsView = ({ user }) => {
+  const [projects, setProjects] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [createModal, setCreateModal] = useState(false);
+  const [editModal, setEditModal] = useState({ isOpen: false, project: null });
+  const [teamMembers, setTeamMembers] = useState([]);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [filterStatus, setFilterStatus] = useState('all');
+
+  useEffect(() => {
+    fetchProjects();
+    if (user.role === 'admin' || user.role === 'project_manager') {
+      fetchTeamMembers();
+    }
+  }, []);
+
+  const fetchProjects = async () => {
+    setLoading(true);
+    try {
+      const response = await axios.get(`${API}/projects`);
+      setProjects(response.data);
+    } catch (error) {
+      setError('Failed to fetch projects');
+      console.error('Error fetching projects:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchTeamMembers = async () => {
+    try {
+      const response = await axios.get(`${API}/users/team-members`);
+      setTeamMembers(response.data);
+    } catch (error) {
+      console.error('Error fetching team members:', error);
+    }
+  };
+
+  const handleDeleteProject = async (projectId, projectName) => {
+    if (window.confirm(`Are you sure you want to delete the project "${projectName}"? This action cannot be undone.`)) {
+      try {
+        await axios.delete(`${API}/projects/${projectId}`);
+        fetchProjects(); // Refresh the list
+      } catch (error) {
+        console.error('Error deleting project:', error);
+        alert('Failed to delete project. Please try again.');
+      }
+    }
+  };
+
+  const getProjectStatus = (project) => {
+    const total = project.task_count || 0;
+    const completed = project.completed_tasks || 0;
+    
+    if (total === 0) return { status: 'Not Started', color: 'bg-gray-100 text-gray-800' };
+    if (completed === total) return { status: 'Completed', color: 'bg-green-100 text-green-800' };
+    if (completed > 0) return { status: 'In Progress', color: 'bg-blue-100 text-blue-800' };
+    return { status: 'Not Started', color: 'bg-yellow-100 text-yellow-800' };
+  };
+
+  const getPageTitle = () => {
+    switch (user.role) {
+      case 'admin': return 'All Projects';
+      case 'project_manager': return 'My Projects';
+      default: return 'My Projects';
+    }
+  };
+
+  const getPageDescription = () => {
+    switch (user.role) {
+      case 'admin': return 'Manage all projects across the organization';
+      case 'project_manager': return 'Manage your assigned projects and teams';
+      default: return 'View projects you\'re part of';
+    }
+  };
+
+  const filteredProjects = projects.filter(project => {
+    const matchesSearch = project.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                         project.description.toLowerCase().includes(searchTerm.toLowerCase());
+    
+    if (filterStatus === 'all') return matchesSearch;
+    
+    const projectStatus = getProjectStatus(project).status.toLowerCase();
+    return matchesSearch && projectStatus.includes(filterStatus.toLowerCase());
+  });
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <p className="text-gray-600">Loading projects...</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50">
       <div className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
+        {/* Header */}
         <div className="mb-8">
-          <h2 className="text-3xl font-bold bg-gradient-to-r from-gray-900 to-gray-600 bg-clip-text text-transparent mb-2">
-            📁 Projects
-          </h2>
-          <p className="text-gray-600">Manage your projects and teams</p>
+          <div className="flex justify-between items-start">
+            <div>
+              <h2 className="text-3xl font-bold bg-gradient-to-r from-gray-900 to-gray-600 bg-clip-text text-transparent mb-2">
+                📁 {getPageTitle()}
+              </h2>
+              <p className="text-gray-600">{getPageDescription()}</p>
+            </div>
+            {(user.role === 'admin' || user.role === 'project_manager') && (
+              <button
+                onClick={() => setCreateModal(true)}
+                className="px-6 py-3 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-xl hover:from-blue-700 hover:to-purple-700 font-semibold transition duration-200 shadow-lg hover:shadow-xl flex items-center space-x-2"
+              >
+                <span>➕</span>
+                <span>Create Project</span>
+              </button>
+            )}
+          </div>
         </div>
-        <div className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg p-12 text-center border border-gray-100">
-          <div className="text-6xl mb-4">🚧</div>
-          <p className="text-gray-500 text-lg">Projects view coming soon!</p>
-          <p className="text-gray-400 text-sm mt-2">Full project management interface will be available here</p>
+
+        {error && (
+          <div className="mb-6 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl">
+            ❌ {error}
+          </div>
+        )}
+
+        {/* Filters */}
+        <div className="mb-6 flex flex-col sm:flex-row gap-4">
+          <div className="flex-1">
+            <input
+              type="text"
+              placeholder="Search projects..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            />
+          </div>
+          <div className="sm:w-48">
+            <select
+              value={filterStatus}
+              onChange={(e) => setFilterStatus(e.target.value)}
+              className="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            >
+              <option value="all">All Status</option>
+              <option value="not started">Not Started</option>
+              <option value="progress">In Progress</option>
+              <option value="completed">Completed</option>
+            </select>
+          </div>
         </div>
+
+        {/* Projects Grid */}
+        {filteredProjects.length === 0 ? (
+          <div className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg p-12 text-center border border-gray-100">
+            <div className="text-6xl mb-4">📁</div>
+            <p className="text-gray-500 text-lg">
+              {projects.length === 0 ? 'No projects found' : 'No projects match your search'}
+            </p>
+            <p className="text-gray-400 text-sm mt-2">
+              {user.role === 'team_member' 
+                ? 'Projects you\'re part of will appear here'
+                : 'Create your first project to get started'
+              }
+            </p>
+            {(user.role === 'admin' || user.role === 'project_manager') && projects.length === 0 && (
+              <button
+                onClick={() => setCreateModal(true)}
+                className="mt-4 px-6 py-3 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-xl hover:from-blue-700 hover:to-purple-700 font-semibold transition duration-200"
+              >
+                Create Your First Project
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {filteredProjects.map((project) => {
+              const projectStatus = getProjectStatus(project);
+              const progress = project.task_count > 0 ? (project.completed_tasks / project.task_count) * 100 : 0;
+              
+              return (
+                <div key={project.id} className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg border border-gray-100 hover:shadow-xl transition-all duration-300 overflow-hidden">
+                  {/* Project Header */}
+                  <div className="p-6 pb-4">
+                    <div className="flex justify-between items-start mb-3">
+                      <h3 className="text-xl font-semibold text-gray-900 line-clamp-1">{project.name}</h3>
+                      <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold ${projectStatus.color}`}>
+                        {projectStatus.status}
+                      </span>
+                    </div>
+                    <p className="text-gray-600 text-sm line-clamp-2 mb-4">{project.description}</p>
+                  </div>
+
+                  {/* Progress Section */}
+                  <div className="px-6 pb-4">
+                    <div className="flex justify-between text-sm text-gray-600 mb-2">
+                      <span>Progress</span>
+                      <span>{Math.round(progress)}%</span>
+                    </div>
+                    <div className="w-full bg-gray-200 rounded-full h-3">
+                      <div 
+                        className="bg-gradient-to-r from-blue-500 to-green-500 h-3 rounded-full transition-all duration-300"
+                        style={{ width: `${progress}%` }}
+                      ></div>
+                    </div>
+                  </div>
+
+                  {/* Project Stats */}
+                  <div className="px-6 pb-4">
+                    <div className="grid grid-cols-3 gap-4 text-center">
+                      <div>
+                        <div className="text-lg font-bold text-blue-600">{project.task_count || 0}</div>
+                        <div className="text-xs text-gray-500">Total Tasks</div>
+                      </div>
+                      <div>
+                        <div className="text-lg font-bold text-green-600">{project.completed_tasks || 0}</div>
+                        <div className="text-xs text-gray-500">Completed</div>
+                      </div>
+                      <div>
+                        <div className="text-lg font-bold text-purple-600">{project.team_member_names?.length || 0}</div>
+                        <div className="text-xs text-gray-500">Team Members</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Project Details */}
+                  <div className="px-6 pb-4 space-y-2">
+                    <div className="flex items-center text-sm text-gray-600">
+                      <span className="mr-2">👤</span>
+                      <span className="font-medium">Manager:</span>
+                      <span className="ml-1">{project.manager_name}</span>
+                    </div>
+                    {project.deadline && (
+                      <div className="flex items-center text-sm text-gray-600">
+                        <span className="mr-2">📅</span>
+                        <span className="font-medium">Deadline:</span>
+                        <span className="ml-1">{new Date(project.deadline).toLocaleDateString()}</span>
+                      </div>
+                    )}
+                    {project.team_member_names && project.team_member_names.length > 0 && (
+                      <div className="flex items-start text-sm text-gray-600">
+                        <span className="mr-2">👥</span>
+                        <div>
+                          <span className="font-medium">Team:</span>
+                          <div className="ml-1 mt-1">
+                            {project.team_member_names.slice(0, 3).map((member, index) => (
+                              <span
+                                key={index}
+                                className="inline-block bg-gray-100 text-gray-700 px-2 py-1 rounded text-xs mr-1 mb-1"
+                              >
+                                {member}
+                              </span>
+                            ))}
+                            {project.team_member_names.length > 3 && (
+                              <span className="inline-block bg-gray-100 text-gray-700 px-2 py-1 rounded text-xs">
+                                +{project.team_member_names.length - 3} more
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Action Buttons */}
+                  {(user.role === 'admin' || (user.role === 'project_manager' && project.manager_id === user.id)) && (
+                    <div className="px-6 py-4 bg-gray-50 flex justify-end space-x-2">
+                      <button
+                        onClick={() => setEditModal({ isOpen: true, project })}
+                        className="px-3 py-2 text-blue-600 hover:text-blue-800 text-sm font-medium rounded-lg hover:bg-blue-50 transition duration-200"
+                      >
+                        ✏️ Edit
+                      </button>
+                      <button
+                        onClick={() => handleDeleteProject(project.id, project.name)}
+                        className="px-3 py-2 text-red-600 hover:text-red-800 text-sm font-medium rounded-lg hover:bg-red-50 transition duration-200"
+                      >
+                        🗑️ Delete
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Project Creation Modal */}
+        {createModal && (
+          <ProjectCreateModal
+            isOpen={createModal}
+            onClose={() => setCreateModal(false)}
+            onProjectCreated={() => {
+              fetchProjects();
+              setCreateModal(false);
+            }}
+            teamMembers={teamMembers}
+            user={user}
+          />
+        )}
+
+        {/* Project Edit Modal */}
+        {editModal.isOpen && (
+          <ProjectEditModal
+            isOpen={editModal.isOpen}
+            project={editModal.project}
+            onClose={() => setEditModal({ isOpen: false, project: null })}
+            onProjectUpdated={() => {
+              fetchProjects();
+              setEditModal({ isOpen: false, project: null });
+            }}
+            teamMembers={teamMembers}
+            user={user}
+          />
+        )}
       </div>
     </div>
   );
