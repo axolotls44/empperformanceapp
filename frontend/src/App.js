@@ -2686,6 +2686,15 @@ const Dashboard = ({ user }) => {
         onUserSaved={loadData}
         user={userModal.user}
       />
+      
+      {/* Reminder Modal */}
+      {reminderModal.isOpen && (
+        <ReminderModal
+          isOpen={reminderModal.isOpen}
+          onClose={() => setReminderModal({ isOpen: false, task: null })}
+          task={reminderModal.task}
+        />
+      )}
     </div>
   );
 };
