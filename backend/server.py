@@ -35,6 +35,100 @@ EMAIL_SERVICE_PROVIDER = os.environ.get('EMAIL_SERVICE_PROVIDER', 'openai')
 MAILCHIMP_API_KEY = os.environ.get('MAILCHIMP_API_KEY', '')
 MAILCHIMP_FROM_EMAIL = os.environ.get('MAILCHIMP_FROM_EMAIL', '')
 MAILCHIMP_FROM_NAME = os.environ.get('MAILCHIMP_FROM_NAME', 'TaskFlow Pro')
+BREVO_API_KEY = os.environ.get('BREVO_API_KEY', '')
+BREVO_FROM_EMAIL = os.environ.get('BREVO_FROM_EMAIL', '')
+BREVO_FROM_NAME = os.environ.get('BREVO_FROM_NAME', 'TaskFlow Pro')
+
+# Brevo Email Service Class
+class BrevoEmailService:
+    def __init__(self, api_key: str, from_email: str, from_name: str = "TaskFlow Pro"):
+        self.api_key = api_key
+        self.from_email = from_email
+        self.from_name = from_name
+        self.api_instance = None
+        if api_key:
+            try:
+                configuration = sib_api_v3_sdk.Configuration()
+                configuration.api_key['api-key'] = api_key
+                api_client = sib_api_v3_sdk.ApiClient(configuration)
+                self.api_instance = sib_api_v3_sdk.TransactionalEmailsApi(api_client)
+            except Exception as e:
+                logging.error(f"Failed to initialize Brevo client: {str(e)}")
+
+    @retry(
+        stop=stop_after_attempt(3),
+        wait=wait_exponential(multiplier=1, min=4, max=10),
+        retry=retry_if_exception_type(BrevoApiException),
+        reraise=True
+    )
+    async def send_email(self, 
+                        recipients: List[Dict[str, str]], 
+                        subject: str, 
+                        html_content: str, 
+                        text_content: Optional[str] = None,
+                        tags: Optional[List[str]] = None,
+                        metadata: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        """Send email using Brevo Transactional API"""
+        if not self.api_instance or not self.api_key:
+            raise Exception("Brevo client not initialized or API key missing")
+        
+        try:
+            # Prepare recipients
+            to_list = [
+                {"email": recipient["email"], "name": recipient.get("name", recipient["email"])}
+                for recipient in recipients
+            ]
+            
+            # Create email object
+            send_smtp_email = sib_api_v3_sdk.SendSmtpEmail(
+                to=to_list,
+                sender={"email": self.from_email, "name": self.from_name},
+                subject=subject,
+                html_content=html_content,
+                text_content=text_content or self._html_to_text(html_content),
+                tags=tags or ["taskflow", "notification"],
+                headers=metadata or {}
+            )
+            
+            # Send email
+            response = self.api_instance.send_transac_email(send_smtp_email)
+            
+            return {
+                "success": True,
+                "message_id": response.message_id if hasattr(response, 'message_id') else None,
+                "provider": "brevo",
+                "response": response
+            }
+            
+        except BrevoApiException as e:
+            logging.error(f"Brevo API error: {e.body}")
+            raise Exception(f"Brevo API error: {e.body}")
+        except Exception as e:
+            logging.error(f"Brevo email sending error: {str(e)}")
+            raise Exception(f"Email sending failed: {str(e)}")
+
+    def _html_to_text(self, html_content: str) -> str:
+        """Convert HTML content to plain text"""
+        import re
+        # Simple HTML to text conversion
+        text = re.sub('<[^<]+?>', '', html_content)
+        text = re.sub(r'\s+', ' ', text)
+        return text.strip()
+
+    async def test_connection(self) -> bool:
+        """Test Brevo API connection"""
+        if not self.api_instance:
+            return False
+        try:
+            # Use the account info endpoint to test connection
+            account_api = sib_api_v3_sdk.AccountApi(sib_api_v3_sdk.ApiClient(
+                sib_api_v3_sdk.Configuration(api_key={'api-key': self.api_key})
+            ))
+            account_info = account_api.get_account()
+            return bool(account_info.email)
+        except Exception as e:
+            logging.error(f"Brevo connection test failed: {str(e)}")
+            return False
 
 # Mailchimp Email Service Class
 class MailchimpEmailService:
