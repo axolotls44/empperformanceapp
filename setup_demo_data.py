@@ -50,10 +50,11 @@ async def setup_demo_data():
             {
                 "id": "admin-001",
                 "username": "admin",
-                "email": "admin@taskmanager.com",
+                "email": "admin@taskflowpro.com",
                 "password": hash_password("admin123"),
                 "role": "admin",
                 "full_name": "System Administrator",
+                "phone_number": "+1-555-0001",
                 "is_active": True,
                 "created_at": datetime.utcnow(),
                 "updated_at": datetime.utcnow()
@@ -61,10 +62,11 @@ async def setup_demo_data():
             {
                 "id": "manager-001",
                 "username": "manager",
-                "email": "manager@taskmanager.com", 
+                "email": "manager@taskflowpro.com", 
                 "password": hash_password("manager123"),
                 "role": "project_manager",
                 "full_name": "John Smith",
+                "phone_number": "+1-555-0101",
                 "is_active": True,
                 "created_at": datetime.utcnow(),
                 "updated_at": datetime.utcnow()
@@ -72,10 +74,11 @@ async def setup_demo_data():
             {
                 "id": "manager-002",
                 "username": "sarah",
-                "email": "sarah@taskmanager.com",
+                "email": "sarah@taskflowpro.com",
                 "password": hash_password("sarah123"),
                 "role": "project_manager", 
                 "full_name": "Sarah Johnson",
+                "phone_number": "+1-555-0102",
                 "is_active": True,
                 "created_at": datetime.utcnow(),
                 "updated_at": datetime.utcnow()
@@ -83,10 +86,11 @@ async def setup_demo_data():
             {
                 "id": "member-001",
                 "username": "member",
-                "email": "member@taskmanager.com",
+                "email": "member@taskflowpro.com",
                 "password": hash_password("member123"),
                 "role": "team_member",
                 "full_name": "Alice Brown",
+                "phone_number": "+1-555-0201",
                 "is_active": True,
                 "created_at": datetime.utcnow(),
                 "updated_at": datetime.utcnow()
@@ -94,10 +98,11 @@ async def setup_demo_data():
             {
                 "id": "member-002",
                 "username": "bob",
-                "email": "bob@taskmanager.com",
+                "email": "bob@taskflowpro.com",
                 "password": hash_password("bob123"),
                 "role": "team_member",
                 "full_name": "Bob Wilson",
+                "phone_number": "+1-555-0202",
                 "is_active": True,
                 "created_at": datetime.utcnow(),
                 "updated_at": datetime.utcnow()
@@ -105,10 +110,23 @@ async def setup_demo_data():
             {
                 "id": "member-003",
                 "username": "carol",
-                "email": "carol@taskmanager.com",
+                "email": "carol@taskflowpro.com",
                 "password": hash_password("carol123"),
                 "role": "team_member",
                 "full_name": "Carol Davis",
+                "phone_number": "+1-555-0203",
+                "is_active": True,
+                "created_at": datetime.utcnow(),
+                "updated_at": datetime.utcnow()
+            },
+            {
+                "id": "member-004",
+                "username": "sudhakar",
+                "email": "sudhakar.jadhav2012@gmail.com",
+                "password": hash_password("sudhakar123"),
+                "role": "team_member",
+                "full_name": "Sudhakar Jadhav",
+                "phone_number": "+91-9527074444",
                 "is_active": True,
                 "created_at": datetime.utcnow(),
                 "updated_at": datetime.utcnow()
