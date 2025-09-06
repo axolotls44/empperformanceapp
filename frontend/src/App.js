@@ -2337,6 +2337,25 @@ const Dashboard = ({ user }) => {
   const [stats, setStats] = useState({});
   const [tasks, setTasks] = useState([]);
   const [projects, setProjects] = useState([]);
+
+  // Helper functions for task styling
+  const getStatusColor = (status) => {
+    switch (status) {
+      case 'completed': return 'bg-green-100 text-green-800 border-green-200';
+      case 'in_progress': return 'bg-blue-100 text-blue-800 border-blue-200';
+      case 'blocked': return 'bg-red-100 text-red-800 border-red-200';
+      default: return 'bg-gray-100 text-gray-800 border-gray-200';
+    }
+  };
+
+  const getPriorityColor = (priority) => {
+    switch (priority) {
+      case 'urgent': return 'bg-red-500 text-white';
+      case 'high': return 'bg-orange-500 text-white';
+      case 'medium': return 'bg-yellow-500 text-white';
+      default: return 'bg-gray-500 text-white';
+    }
+  };
   const [users, setUsers] = useState([]);
   const [teamMembers, setTeamMembers] = useState([]);
   const [projectManagers, setProjectManagers] = useState([]);
