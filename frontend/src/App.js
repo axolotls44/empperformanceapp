@@ -3162,11 +3162,34 @@ const TasksView = ({ user }) => {
                       </div>
                     </div>
 
-                    {/* Task Status */}
-                    <div className="mb-4">
-                      <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border ${getStatusColor(task.status)} capitalize`}>
-                        {task.status.replace('_', ' ')}
-                      </span>
+                    {/* Task Status and Timers */}
+                    <div className="mb-4 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border ${getStatusColor(task.status)} capitalize`}>
+                          {task.status.replace('_', ' ')}
+                        </span>
+                        <div className="flex items-center space-x-1">
+                          <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold ${getPriorityColor(task.priority)}`}>
+                            {task.priority}
+                          </span>
+                        </div>
+                      </div>
+                      
+                      {/* Due Date Countdown Timer */}
+                      {task.due_date && (
+                        <CountdownTimer 
+                          dueDate={task.due_date} 
+                          className="w-full justify-center"
+                        />
+                      )}
+                      
+                      {/* Reminder Countdown Timer */}
+                      {(user.role === 'admin' || user.role === 'project_manager') && (
+                        <ReminderCountdown 
+                          lastReminderSent={task.last_reminder_sent}
+                          reminderInterval={24}
+                        />
+                      )}
                     </div>
 
                     {/* Task Details */}
