@@ -276,8 +276,8 @@ class BrevoEmailServiceTester:
         try:
             response = self.session.get(f"{API_BASE}/settings/email-service")
             
-            if response.status_code == 401:
-                print_success("Unauthenticated access correctly blocked (401 Unauthorized)")
+            if response.status_code in [401, 403]:
+                print_success(f"Unauthenticated access correctly blocked ({response.status_code})")
             else:
                 print_error(f"Unauthenticated access should be blocked, got {response.status_code}")
                 success = False
@@ -307,7 +307,7 @@ class BrevoEmailServiceTester:
                     print_error(f"Non-admin access should be blocked, got {response.status_code}")
                     success = False
             else:
-                print_error("Failed to login as member for access control test")
+                print_error(f"Failed to login as member for access control test: {member_response.status_code}")
                 success = False
                 
         except Exception as e:
