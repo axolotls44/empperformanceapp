@@ -1046,17 +1046,22 @@ class TaskReminder(BaseModel):
     sent_at: datetime = Field(default_factory=datetime.utcnow)
 
 class EmailServiceSettings(BaseModel):
-    provider: str = Field(..., pattern="^(openai|mailchimp)$")
+    provider: str = Field(..., pattern="^(openai|mailchimp|brevo)$")
     openai_api_key: Optional[str] = None
     mailchimp_api_key: Optional[str] = None
     mailchimp_from_email: Optional[str] = None
     mailchimp_from_name: Optional[str] = "TaskFlow Pro"
+    brevo_api_key: Optional[str] = None
+    brevo_from_email: Optional[str] = None
+    brevo_from_name: Optional[str] = "TaskFlow Pro"
 
 class EmailServiceResponse(BaseModel):
     current_provider: str
     mailchimp_configured: bool
+    brevo_configured: bool
     openai_configured: bool
     mailchimp_connection_status: Optional[str] = None
+    brevo_connection_status: Optional[str] = None
 
 # Notification Service Functions
 async def send_email_notification(to_email: str, subject: str, message: str, task_details: Dict = None) -> bool:
