@@ -3222,102 +3222,125 @@ const TasksView = ({ user }) => {
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {tasks.map((task) => (
-                  <div key={task.id} className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg p-6 border border-gray-100 hover:shadow-xl transition-all duration-300">
-                    {/* Task Header */}
-                    <div className="flex justify-between items-start mb-4">
-                      <div className="flex-1">
-                        <h3 className="text-lg font-semibold text-gray-900 mb-2">{task.title}</h3>
-                        <p className="text-sm text-gray-600 line-clamp-2">{task.description}</p>
-                      </div>
-                      <div className="flex items-center space-x-1">
-                        <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold ${getPriorityColor(task.priority)}`}>
-                          {task.priority}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Task Status and Timers */}
-                    <div className="mb-4 space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border ${getStatusColor(task.status)} capitalize`}>
-                          {task.status.replace('_', ' ')}
-                        </span>
-                        <div className="flex items-center space-x-1">
-                          <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold ${getPriorityColor(task.priority)}`}>
-                            {task.priority}
+                  <div key={task.id} className="group bg-white rounded-3xl shadow-lg hover:shadow-2xl transition-all duration-300 overflow-hidden border border-gray-100 hover:border-blue-200 transform hover:-translate-y-1">
+                    {/* Task Header with Priority Indicator */}
+                    <div className="relative p-6 pb-4">
+                      {/* Priority Stripe */}
+                      <div className={`absolute top-0 left-0 right-0 h-1 ${
+                        task.priority === 'urgent' ? 'bg-gradient-to-r from-red-500 to-pink-500' :
+                        task.priority === 'high' ? 'bg-gradient-to-r from-orange-500 to-red-500' :
+                        task.priority === 'medium' ? 'bg-gradient-to-r from-yellow-500 to-orange-500' :
+                        'bg-gradient-to-r from-green-500 to-blue-500'
+                      }`}></div>
+                      
+                      {/* Task Title and Status */}
+                      <div className="flex justify-between items-start mb-3">
+                        <h3 className="text-lg font-bold text-gray-900 line-clamp-2 group-hover:text-blue-600 transition-colors duration-200">
+                          {task.title}
+                        </h3>
+                        <div className="ml-3 flex-shrink-0">
+                          <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border-2 ${getStatusColor(task.status)} capitalize shadow-sm`}>
+                            {task.status === 'completed' && '✅ '}
+                            {task.status === 'in_progress' && '🔄 '}
+                            {task.status === 'blocked' && '🚫 '}
+                            {task.status === 'to_do' && '📝 '}
+                            {task.status.replace('_', ' ')}
                           </span>
                         </div>
                       </div>
                       
-                      {/* Due Date Countdown Timer */}
-                      {task.due_date && (
-                        <CountdownTimer 
-                          dueDate={task.due_date} 
-                          className="w-full justify-center"
-                        />
-                      )}
+                      {/* Task Description */}
+                      <p className="text-gray-600 text-sm line-clamp-2 mb-4 leading-relaxed">
+                        {task.description}
+                      </p>
                       
-                      {/* Reminder Countdown Timer */}
-                      {(user.role === 'admin' || user.role === 'project_manager') && (
-                        <ReminderCountdown 
-                          lastReminderSent={task.last_reminder_sent}
-                          reminderInterval={24}
-                        />
+                      {/* Due Date Countdown Timer - Prominent Display */}
+                      {task.due_date && (
+                        <div className="mb-4">
+                          <CountdownTimer 
+                            dueDate={task.due_date} 
+                            className="w-full justify-center py-2 px-4 text-sm font-bold shadow-sm"
+                            prefix=""
+                          />
+                        </div>
                       )}
                     </div>
 
-                    {/* Task Details */}
-                    <div className="space-y-2 mb-4">
-                      {task.due_date && (
-                        <div className="flex items-center text-sm text-gray-600">
-                          <span className="mr-2">📅</span>
-                          <span>Due: {new Date(task.due_date).toLocaleDateString()}</span>
+                    {/* Task Metadata */}
+                    <div className="px-6 pb-4">
+                      <div className="space-y-3">
+                        {/* Due Date Display */}
+                        {task.due_date && (
+                          <div className="flex items-center text-sm text-gray-500">
+                            <span className="mr-2">📅</span>
+                            <span className="font-medium">Due:</span>
+                            <span className="ml-1">{new Date(task.due_date).toLocaleDateString('en-US', {
+                              month: 'short',
+                              day: 'numeric',
+                              year: 'numeric'
+                            })}</span>
+                          </div>
+                        )}
+                        
+                        {/* Assignment Info */}
+                        <div className="flex items-center text-sm text-gray-500">
+                          <span className="mr-2">👤</span>
+                          <span className="font-medium">
+                            {user.role === 'team_member' && task.assigned_to === user.id 
+                              ? 'Assigned to me'
+                              : 'Assigned task'
+                            }
+                          </span>
                         </div>
-                      )}
-                      <div className="flex items-center text-sm text-gray-600">
-                        <span className="mr-2">👤</span>
-                        <span>
-                          {user.role === 'team_member' && task.assigned_to === user.id 
-                            ? 'Assigned to me'
-                            : 'Assigned task'
-                          }
-                        </span>
                       </div>
                     </div>
 
-                    {/* Task Actions */}
-                    <div className="flex justify-between items-center">
-                      {/* Status Update for Team Members */}
-                      {user.role === 'team_member' && task.assigned_to === user.id && task.status !== 'completed' && (
-                        <select
-                          value={task.status}
-                          onChange={(e) => handleStatusChange(task.id, e.target.value)}
-                          className="text-sm border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 bg-white"
-                        >
-                          <option value="to_do">To Do</option>
-                          <option value="in_progress">In Progress</option>
-                          <option value="completed">Completed</option>
-                          <option value="blocked">Blocked</option>
-                        </select>
-                      )}
-                      
-                      {/* Manager/Admin Actions */}
-                      {(user.role === 'admin' || user.role === 'project_manager') && (
-                        <div className="flex space-x-2">
-                          <button
-                            onClick={() => setReminderModal({ isOpen: true, task })}
-                            className="text-blue-600 hover:text-blue-800 text-sm font-medium px-3 py-1 rounded-lg hover:bg-blue-50 transition duration-200"
+                    {/* Action Bar */}
+                    <div className="px-6 py-4 bg-gray-50 border-t border-gray-100">
+                      <div className="flex justify-between items-center">
+                        {/* Team Member Actions */}
+                        {user.role === 'team_member' && task.assigned_to === user.id && task.status !== 'completed' && (
+                          <select
+                            value={task.status}
+                            onChange={(e) => handleStatusChange(task.id, e.target.value)}
+                            className="flex-1 text-sm border-2 border-gray-200 rounded-xl px-4 py-2 focus:ring-4 focus:ring-blue-100 focus:border-blue-500 bg-white font-medium transition-all duration-200 hover:border-blue-300"
                           >
-                            📤 Remind
-                          </button>
-                          <button
-                            onClick={() => handleDeleteTask(task.id)}
-                            className="text-red-600 hover:text-red-800 text-sm font-medium px-3 py-1 rounded-lg hover:bg-red-50 transition duration-200"
-                          >
-                            🗑️ Delete
-                          </button>
-                        </div>
-                      )}
+                            <option value="to_do">📝 To Do</option>
+                            <option value="in_progress">🔄 In Progress</option>
+                            <option value="completed">✅ Completed</option>
+                            <option value="blocked">🚫 Blocked</option>
+                          </select>
+                        )}
+                        
+                        {/* Manager/Admin Actions */}
+                        {(user.role === 'admin' || user.role === 'project_manager') && (
+                          <div className="flex space-x-2 w-full">
+                            <button
+                              onClick={() => setReminderModal({ isOpen: true, task })}
+                              className="flex-1 px-4 py-2 bg-gradient-to-r from-blue-500 to-blue-600 text-white text-sm font-semibold rounded-xl hover:from-blue-600 hover:to-blue-700 transition-all duration-200 shadow-md hover:shadow-lg transform hover:scale-105 flex items-center justify-center space-x-2"
+                            >
+                              <span>📤</span>
+                              <span>Remind</span>
+                            </button>
+                            <button
+                              onClick={() => handleDeleteTask(task.id)}
+                              className="px-4 py-2 bg-gradient-to-r from-red-500 to-red-600 text-white text-sm font-semibold rounded-xl hover:from-red-600 hover:to-red-700 transition-all duration-200 shadow-md hover:shadow-lg transform hover:scale-105 flex items-center justify-center"
+                            >
+                              <span>🗑️</span>
+                            </button>
+                          </div>
+                        )}
+                        
+                        {/* Completed Task Display */}
+                        {task.status === 'completed' && (
+                          <div className="flex-1 text-center">
+                            <span className="inline-flex items-center px-4 py-2 bg-gradient-to-r from-green-100 to-green-200 text-green-800 text-sm font-semibold rounded-xl border-2 border-green-300">
+                              <span className="mr-2">🎉</span>
+                              <span>Task Completed!</span>
+                            </span>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
                 ))}
