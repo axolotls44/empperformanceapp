@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Backend API Testing Suite for TaskFlow Pro
-Focus: Comprehensive Projects Management with Role-based Access Control
+Focus: Brevo (SendinBlue) Email Service Integration & Enhanced Settings API
 """
 
 import requests
