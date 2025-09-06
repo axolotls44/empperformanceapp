@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Backend API Testing Suite for TaskFlow Pro
-Focus: Profile Update Functionality Testing
+Focus: Comprehensive Projects Management with Role-based Access Control
 """
 
 import requests
