@@ -2464,6 +2464,50 @@ const Dashboard = ({ user }) => {
 
         <DashboardStats stats={stats} userRole={user.role} tasks={tasks} />
 
+        {/* Urgent Tasks with Countdown Timers */}
+        <div className="mb-8">
+          <h3 className="text-xl font-semibold text-gray-900 mb-4">⏰ Urgent Tasks</h3>
+          <div className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg border border-gray-100 p-6">
+            {tasks.length === 0 ? (
+              <p className="text-gray-500 text-center py-4">No urgent tasks at the moment</p>
+            ) : (
+              <div className="space-y-4">
+                {tasks
+                  .filter(task => task.due_date && new Date(task.due_date) <= new Date(Date.now() + 2 * 24 * 60 * 60 * 1000)) // Tasks due within 2 days
+                  .slice(0, 5) // Show only first 5 urgent tasks
+                  .map((task) => (
+                    <div key={task.id} className="flex items-center justify-between p-4 bg-gray-50 rounded-xl">
+                      <div className="flex-1">
+                        <h4 className="font-semibold text-gray-900">{task.title}</h4>
+                        <p className="text-sm text-gray-600 mt-1">{task.description}</p>
+                        <div className="flex items-center space-x-2 mt-2">
+                          <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold ${getPriorityColor(task.priority)}`}>
+                            {task.priority}
+                          </span>
+                          <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold border ${getStatusColor(task.status)} capitalize`}>
+                            {task.status.replace('_', ' ')}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="ml-4">
+                        <CountdownTimer 
+                          dueDate={task.due_date}
+                          className="mb-2"
+                        />
+                        {(user.role === 'admin' || user.role === 'project_manager') && (
+                          <ReminderCountdown 
+                            lastReminderSent={task.last_reminder_sent}
+                            reminderInterval={24}
+                          />
+                        )}
+                      </div>
+                    </div>
+                  ))}
+              </div>
+            )}
+          </div>
+        </div>
+
         {/* Performance Analytics Row */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
           <div className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg p-6 border border-gray-100">
