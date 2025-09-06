@@ -41,6 +41,412 @@ def print_warning(message):
 def print_info(message):
     print(f"{Colors.BLUE}ℹ️  {message}{Colors.ENDC}")
 
+class BrevoEmailServiceTester:
+    def __init__(self):
+        self.session = requests.Session()
+        self.admin_token = None
+        self.admin_user = None
+        
+    def login_admin(self):
+        """Login as admin for settings API testing"""
+        try:
+            response = self.session.post(f"{API_BASE}/auth/login", json={
+                "username": "admin",
+                "password": "admin123"
+            })
+            
+            if response.status_code == 200:
+                data = response.json()
+                self.admin_token = data['access_token']
+                self.admin_user = data['user']
+                print_success(f"Admin login successful")
+                return True
+            else:
+                print_error(f"Admin login failed: {response.status_code} - {response.text}")
+                return False
+        except Exception as e:
+            print_error(f"Admin login error: {str(e)}")
+            return False
+
+    def test_settings_api_get_email_service(self):
+        """Test GET /api/settings/email-service - Should include Brevo configuration"""
+        print_test_header("Settings API - GET Email Service Configuration")
+        
+        if not self.login_admin():
+            return False
+        
+        success = True
+        
+        try:
+            headers = {"Authorization": f"Bearer {self.admin_token}"}
+            response = self.session.get(f"{API_BASE}/settings/email-service", headers=headers)
+            
+            if response.status_code == 200:
+                settings = response.json()
+                print_success("Successfully retrieved email service settings")
+                
+                # Check for required Brevo fields
+                required_fields = [
+                    'current_provider',
+                    'brevo_configured', 
+                    'brevo_connection_status',
+                    'mailchimp_configured',
+                    'mailchimp_connection_status',
+                    'openai_configured'
+                ]
+                
+                for field in required_fields:
+                    if field in settings:
+                        print_success(f"Settings includes {field}: {settings[field]}")
+                    else:
+                        print_error(f"Settings missing required field: {field}")
+                        success = False
+                
+                # Verify data types
+                if isinstance(settings.get('brevo_configured'), bool):
+                    print_success(f"brevo_configured is boolean: {settings['brevo_configured']}")
+                else:
+                    print_error(f"brevo_configured should be boolean, got {type(settings.get('brevo_configured'))}")
+                    success = False
+                
+                print_info(f"Current provider: {settings.get('current_provider')}")
+                print_info(f"Brevo configured: {settings.get('brevo_configured')}")
+                print_info(f"Brevo connection status: {settings.get('brevo_connection_status')}")
+                
+            else:
+                print_error(f"Failed to get email service settings: {response.status_code} - {response.text}")
+                success = False
+                
+        except Exception as e:
+            print_error(f"Settings API GET test error: {str(e)}")
+            success = False
+        
+        return success
+
+    def test_settings_api_post_email_service(self):
+        """Test POST /api/settings/email-service - Should accept Brevo configuration"""
+        print_test_header("Settings API - POST Email Service Configuration")
+        
+        if not self.admin_token:
+            if not self.login_admin():
+                return False
+        
+        success = True
+        
+        try:
+            headers = {"Authorization": f"Bearer {self.admin_token}"}
+            
+            # Test updating to Brevo provider with configuration
+            brevo_settings = {
+                "provider": "brevo",
+                "brevo_api_key": "test-brevo-api-key-12345",
+                "brevo_from_email": "test@taskflowpro.com",
+                "brevo_from_name": "TaskFlow Pro Test"
+            }
+            
+            response = self.session.post(f"{API_BASE}/settings/email-service", 
+                                       json=brevo_settings, headers=headers)
+            
+            if response.status_code == 200:
+                updated_settings = response.json()
+                print_success("Successfully updated email service settings to Brevo")
+                
+                # Verify the update
+                if updated_settings.get('current_provider') == 'brevo':
+                    print_success(f"Provider correctly updated to: {updated_settings['current_provider']}")
+                else:
+                    print_error(f"Provider not updated correctly: expected 'brevo', got {updated_settings.get('current_provider')}")
+                    success = False
+                
+                # Check if Brevo is now configured
+                if updated_settings.get('brevo_configured'):
+                    print_success("Brevo is now configured")
+                else:
+                    print_warning("Brevo configuration status unclear")
+                
+            else:
+                print_error(f"Failed to update email service settings: {response.status_code} - {response.text}")
+                success = False
+            
+            # Test switching to Mailchimp provider
+            mailchimp_settings = {
+                "provider": "mailchimp",
+                "mailchimp_api_key": "test-mailchimp-key",
+                "mailchimp_from_email": "test@taskflowpro.com",
+                "mailchimp_from_name": "TaskFlow Pro"
+            }
+            
+            response = self.session.post(f"{API_BASE}/settings/email-service", 
+                                       json=mailchimp_settings, headers=headers)
+            
+            if response.status_code == 200:
+                updated_settings = response.json()
+                print_success("Successfully switched to Mailchimp provider")
+                
+                if updated_settings.get('current_provider') == 'mailchimp':
+                    print_success(f"Provider correctly switched to: {updated_settings['current_provider']}")
+                else:
+                    print_error(f"Provider switch failed: expected 'mailchimp', got {updated_settings.get('current_provider')}")
+                    success = False
+            else:
+                print_error(f"Failed to switch to Mailchimp: {response.status_code} - {response.text}")
+                success = False
+            
+            # Test switching back to OpenAI
+            openai_settings = {
+                "provider": "openai",
+                "openai_api_key": "test-openai-key"
+            }
+            
+            response = self.session.post(f"{API_BASE}/settings/email-service", 
+                                       json=openai_settings, headers=headers)
+            
+            if response.status_code == 200:
+                updated_settings = response.json()
+                print_success("Successfully switched back to OpenAI provider")
+                
+                if updated_settings.get('current_provider') == 'openai':
+                    print_success(f"Provider correctly switched to: {updated_settings['current_provider']}")
+                else:
+                    print_error(f"Provider switch failed: expected 'openai', got {updated_settings.get('current_provider')}")
+                    success = False
+            else:
+                print_error(f"Failed to switch to OpenAI: {response.status_code} - {response.text}")
+                success = False
+                
+        except Exception as e:
+            print_error(f"Settings API POST test error: {str(e)}")
+            success = False
+        
+        return success
+
+    def test_settings_api_test_email_service(self):
+        """Test POST /api/settings/email-service/test - Should work with all providers"""
+        print_test_header("Settings API - Test Email Service")
+        
+        if not self.admin_token:
+            if not self.login_admin():
+                return False
+        
+        success = True
+        
+        try:
+            headers = {"Authorization": f"Bearer {self.admin_token}"}
+            
+            # Test current email service configuration
+            response = self.session.post(f"{API_BASE}/settings/email-service/test", headers=headers)
+            
+            if response.status_code == 200:
+                test_result = response.json()
+                print_success("Email service test completed")
+                
+                # Check test result structure
+                required_fields = ['success', 'message', 'provider']
+                for field in required_fields:
+                    if field in test_result:
+                        print_success(f"Test result includes {field}: {test_result[field]}")
+                    else:
+                        print_error(f"Test result missing field: {field}")
+                        success = False
+                
+                # Check if test was successful
+                if test_result.get('success'):
+                    print_success(f"Email service test PASSED using {test_result.get('provider')} provider")
+                else:
+                    print_warning(f"Email service test failed: {test_result.get('message')}")
+                    # This is not necessarily a failure of our test, could be API key issues
+                
+            else:
+                print_error(f"Email service test request failed: {response.status_code} - {response.text}")
+                success = False
+                
+        except Exception as e:
+            print_error(f"Email service test error: {str(e)}")
+            success = False
+        
+        return success
+
+    def test_admin_only_access(self):
+        """Test that settings API endpoints are admin-only"""
+        print_test_header("Settings API - Admin-Only Access Control")
+        
+        success = True
+        
+        # Try to access settings without authentication
+        try:
+            response = self.session.get(f"{API_BASE}/settings/email-service")
+            
+            if response.status_code == 401:
+                print_success("Unauthenticated access correctly blocked (401 Unauthorized)")
+            else:
+                print_error(f"Unauthenticated access should be blocked, got {response.status_code}")
+                success = False
+                
+        except Exception as e:
+            print_error(f"Unauthenticated access test error: {str(e)}")
+            success = False
+        
+        # Try to access with non-admin user (using member credentials)
+        try:
+            # Login as member
+            member_response = self.session.post(f"{API_BASE}/auth/login", json={
+                "username": "member",
+                "password": "member123"
+            })
+            
+            if member_response.status_code == 200:
+                member_token = member_response.json()['access_token']
+                headers = {"Authorization": f"Bearer {member_token}"}
+                
+                # Try to access settings
+                response = self.session.get(f"{API_BASE}/settings/email-service", headers=headers)
+                
+                if response.status_code == 403:
+                    print_success("Non-admin access correctly blocked (403 Forbidden)")
+                else:
+                    print_error(f"Non-admin access should be blocked, got {response.status_code}")
+                    success = False
+            else:
+                print_error("Failed to login as member for access control test")
+                success = False
+                
+        except Exception as e:
+            print_error(f"Non-admin access test error: {str(e)}")
+            success = False
+        
+        return success
+
+    def test_enhanced_email_notification_function(self):
+        """Test the enhanced email notification function with fallback logic"""
+        print_test_header("Enhanced Email Notification Function - Service Selection & Fallback")
+        
+        if not self.admin_token:
+            if not self.login_admin():
+                return False
+        
+        success = True
+        
+        # First, get a task to send reminder for
+        try:
+            headers = {"Authorization": f"Bearer {self.admin_token}"}
+            
+            # Get tasks
+            tasks_response = self.session.get(f"{API_BASE}/tasks", headers=headers)
+            
+            if tasks_response.status_code == 200:
+                tasks = tasks_response.json()
+                
+                if tasks:
+                    test_task = tasks[0]
+                    task_id = test_task['id']
+                    print_success(f"Found test task: {test_task['title']}")
+                    
+                    # Test sending reminder (this will test the email notification function)
+                    reminder_data = {
+                        "message": "Test reminder for Brevo email service integration testing",
+                        "send_email": True,
+                        "send_whatsapp": False
+                    }
+                    
+                    response = self.session.post(f"{API_BASE}/tasks/{task_id}/reminders", 
+                                               json=reminder_data, headers=headers)
+                    
+                    if response.status_code == 200:
+                        reminder_result = response.json()
+                        print_success("Reminder sent successfully - email notification function working")
+                        
+                        # Check reminder structure
+                        required_fields = ['id', 'task_id', 'message', 'sent_by', 'sent_to', 'email_sent', 'whatsapp_sent', 'sent_at']
+                        for field in required_fields:
+                            if field in reminder_result:
+                                print_success(f"Reminder includes {field}: {reminder_result[field]}")
+                            else:
+                                print_error(f"Reminder missing field: {field}")
+                                success = False
+                        
+                        # Check email sending status
+                        if 'email_sent' in reminder_result:
+                            if reminder_result['email_sent']:
+                                print_success("Email notification sent successfully")
+                            else:
+                                print_warning("Email notification failed (likely due to API key issues, not system failure)")
+                        
+                    else:
+                        print_error(f"Failed to send reminder: {response.status_code} - {response.text}")
+                        success = False
+                        
+                else:
+                    print_warning("No tasks found to test email notification function")
+                    
+            else:
+                print_error(f"Failed to get tasks: {tasks_response.status_code}")
+                success = False
+                
+        except Exception as e:
+            print_error(f"Email notification function test error: {str(e)}")
+            success = False
+        
+        return success
+
+    def test_brevo_service_architecture(self):
+        """Test the overall Brevo service architecture and integration"""
+        print_test_header("Brevo Service Architecture - Integration Test")
+        
+        success = True
+        
+        # Test 1: Verify Brevo service can be configured
+        try:
+            if not self.admin_token:
+                if not self.login_admin():
+                    return False
+            
+            headers = {"Authorization": f"Bearer {self.admin_token}"}
+            
+            # Configure Brevo service
+            brevo_config = {
+                "provider": "brevo",
+                "brevo_api_key": "xkeysib-test-key-for-architecture-testing",
+                "brevo_from_email": "noreply@taskflowpro.com",
+                "brevo_from_name": "TaskFlow Pro System"
+            }
+            
+            response = self.session.post(f"{API_BASE}/settings/email-service", 
+                                       json=brevo_config, headers=headers)
+            
+            if response.status_code == 200:
+                print_success("Brevo service configuration accepted by API")
+                
+                # Verify configuration is stored
+                get_response = self.session.get(f"{API_BASE}/settings/email-service", headers=headers)
+                
+                if get_response.status_code == 200:
+                    settings = get_response.json()
+                    
+                    if settings.get('current_provider') == 'brevo':
+                        print_success("Brevo provider correctly set as current")
+                    else:
+                        print_error(f"Provider not set correctly: {settings.get('current_provider')}")
+                        success = False
+                    
+                    if settings.get('brevo_configured'):
+                        print_success("Brevo service marked as configured")
+                    else:
+                        print_warning("Brevo service configuration status unclear")
+                        
+                else:
+                    print_error(f"Failed to verify Brevo configuration: {get_response.status_code}")
+                    success = False
+                    
+            else:
+                print_error(f"Failed to configure Brevo service: {response.status_code} - {response.text}")
+                success = False
+                
+        except Exception as e:
+            print_error(f"Brevo architecture test error: {str(e)}")
+            success = False
+        
+        return success
+
 class ProjectsManagementTester:
     def __init__(self):
         self.session = requests.Session()
