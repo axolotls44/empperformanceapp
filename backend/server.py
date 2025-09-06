@@ -1382,6 +1382,7 @@ async def get_email_service_settings(
     # Check configuration status
     openai_configured = bool(os.environ.get('EMERGENT_LLM_KEY'))
     mailchimp_configured = bool(MAILCHIMP_API_KEY and MAILCHIMP_FROM_EMAIL)
+    brevo_configured = bool(BREVO_API_KEY and BREVO_FROM_EMAIL)
     
     # Test Mailchimp connection if configured
     mailchimp_status = None
@@ -1394,11 +1395,24 @@ async def get_email_service_settings(
     else:
         mailchimp_status = "not_configured"
     
+    # Test Brevo connection if configured
+    brevo_status = None
+    if brevo_service:
+        try:
+            connection_test = await brevo_service.test_connection()
+            brevo_status = "connected" if connection_test else "disconnected"
+        except Exception as e:
+            brevo_status = f"error: {str(e)}"
+    else:
+        brevo_status = "not_configured"
+    
     return EmailServiceResponse(
         current_provider=EMAIL_SERVICE_PROVIDER,
         mailchimp_configured=mailchimp_configured,
+        brevo_configured=brevo_configured,
         openai_configured=openai_configured,
-        mailchimp_connection_status=mailchimp_status
+        mailchimp_connection_status=mailchimp_status,
+        brevo_connection_status=brevo_status
     )
 
 @api_router.post("/settings/email-service", response_model=EmailServiceResponse)
