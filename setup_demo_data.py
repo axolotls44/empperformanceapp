@@ -154,7 +154,7 @@ async def setup_demo_data():
                 "description": "Develop a cross-platform mobile application for iOS and Android",
                 "deadline": datetime.utcnow() + timedelta(days=60),
                 "manager_id": "manager-002",
-                "team_members": ["member-002", "member-003"],
+                "team_members": ["member-002", "member-003", "member-004"],
                 "created_at": datetime.utcnow(),
                 "updated_at": datetime.utcnow()
             },
