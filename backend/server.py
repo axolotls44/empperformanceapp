@@ -1370,6 +1370,12 @@ async def send_task_reminder(
     reminder.email_sent = email_sent
     reminder.whatsapp_sent = whatsapp_sent
     
+    # Update task with reminder timestamp
+    await db.tasks.update_one(
+        {"id": task_id},
+        {"$set": {"last_reminder_sent": datetime.utcnow()}}
+    )
+    
     await db.task_reminders.insert_one(reminder.dict())
     return reminder
 
