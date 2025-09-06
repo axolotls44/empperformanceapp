@@ -1163,6 +1163,325 @@ const ReminderModal = ({ isOpen, onClose, task }) => {
   );
 };
 
+// Project Create Modal Component
+const ProjectCreateModal = ({ isOpen, onClose, onProjectCreated, teamMembers, user }) => {
+  const [formData, setFormData] = useState({
+    name: '',
+    description: '',
+    deadline: '',
+    team_members: []
+  });
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setError('');
+
+    try {
+      const projectData = {
+        name: formData.name,
+        description: formData.description,
+        deadline: formData.deadline || null,
+        team_members: formData.team_members
+      };
+
+      await axios.post(`${API}/projects`, projectData);
+      onProjectCreated();
+    } catch (error) {
+      setError(error.response?.data?.detail || 'Failed to create project');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleTeamMemberToggle = (memberId) => {
+    setFormData(prev => ({
+      ...prev,
+      team_members: prev.team_members.includes(memberId)
+        ? prev.team_members.filter(id => id !== memberId)
+        : [...prev.team_members, memberId]
+    }));
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+      <div className="bg-white rounded-2xl shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+        <div className="p-6 border-b border-gray-200">
+          <div className="flex justify-between items-center">
+            <h3 className="text-2xl font-bold text-gray-900">Create New Project</h3>
+            <button
+              onClick={onClose}
+              className="text-gray-400 hover:text-gray-600 text-2xl"
+            >
+              ×
+            </button>
+          </div>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          {error && (
+            <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl">
+              ❌ {error}
+            </div>
+          )}
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Project Name *
+            </label>
+            <input
+              type="text"
+              required
+              value={formData.name}
+              onChange={(e) => setFormData({...formData, name: e.target.value})}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              placeholder="Enter project name"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Description *
+            </label>
+            <textarea
+              required
+              value={formData.description}
+              onChange={(e) => setFormData({...formData, description: e.target.value})}
+              rows={4}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              placeholder="Describe your project"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Deadline (Optional)
+            </label>
+            <input
+              type="date"
+              value={formData.deadline}
+              onChange={(e) => setFormData({...formData, deadline: e.target.value})}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Team Members
+            </label>
+            <div className="max-h-40 overflow-y-auto border border-gray-300 rounded-lg p-3 space-y-2">
+              {teamMembers.length === 0 ? (
+                <p className="text-gray-500 text-sm">No team members available</p>
+              ) : (
+                teamMembers.map((member) => (
+                  <label key={member.id} className="flex items-center space-x-3">
+                    <input
+                      type="checkbox"
+                      checked={formData.team_members.includes(member.id)}
+                      onChange={() => handleTeamMemberToggle(member.id)}
+                      className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                    />
+                    <div className="flex-1">
+                      <div className="text-sm font-medium text-gray-900">{member.full_name}</div>
+                      <div className="text-xs text-gray-500">{member.email}</div>
+                    </div>
+                  </label>
+                ))
+              )}
+            </div>
+          </div>
+
+          <div className="flex justify-end space-x-3 pt-4">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 font-medium"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="px-6 py-2 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-lg hover:from-blue-700 hover:to-purple-700 font-medium disabled:opacity-50"
+            >
+              {loading ? 'Creating...' : 'Create Project'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+// Project Edit Modal Component
+const ProjectEditModal = ({ isOpen, project, onClose, onProjectUpdated, teamMembers, user }) => {
+  const [formData, setFormData] = useState({
+    name: project?.name || '',
+    description: project?.description || '',
+    deadline: project?.deadline ? new Date(project.deadline).toISOString().split('T')[0] : '',
+    team_members: project?.team_members || []
+  });
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (project) {
+      setFormData({
+        name: project.name,
+        description: project.description,
+        deadline: project.deadline ? new Date(project.deadline).toISOString().split('T')[0] : '',
+        team_members: project.team_members || []
+      });
+    }
+  }, [project]);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setError('');
+
+    try {
+      const projectData = {
+        name: formData.name,
+        description: formData.description,
+        deadline: formData.deadline || null,
+        team_members: formData.team_members
+      };
+
+      await axios.put(`${API}/projects/${project.id}`, projectData);
+      onProjectUpdated();
+    } catch (error) {
+      setError(error.response?.data?.detail || 'Failed to update project');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleTeamMemberToggle = (memberId) => {
+    setFormData(prev => ({
+      ...prev,
+      team_members: prev.team_members.includes(memberId)
+        ? prev.team_members.filter(id => id !== memberId)
+        : [...prev.team_members, memberId]
+    }));
+  };
+
+  if (!isOpen || !project) return null;
+
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+      <div className="bg-white rounded-2xl shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+        <div className="p-6 border-b border-gray-200">
+          <div className="flex justify-between items-center">
+            <h3 className="text-2xl font-bold text-gray-900">Edit Project</h3>
+            <button
+              onClick={onClose}
+              className="text-gray-400 hover:text-gray-600 text-2xl"
+            >
+              ×
+            </button>
+          </div>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          {error && (
+            <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl">
+              ❌ {error}
+            </div>
+          )}
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Project Name *
+            </label>
+            <input
+              type="text"
+              required
+              value={formData.name}
+              onChange={(e) => setFormData({...formData, name: e.target.value})}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              placeholder="Enter project name"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Description *
+            </label>
+            <textarea
+              required
+              value={formData.description}
+              onChange={(e) => setFormData({...formData, description: e.target.value})}
+              rows={4}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              placeholder="Describe your project"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Deadline (Optional)
+            </label>
+            <input
+              type="date"
+              value={formData.deadline}
+              onChange={(e) => setFormData({...formData, deadline: e.target.value})}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Team Members
+            </label>
+            <div className="max-h-40 overflow-y-auto border border-gray-300 rounded-lg p-3 space-y-2">
+              {teamMembers.length === 0 ? (
+                <p className="text-gray-500 text-sm">No team members available</p>
+              ) : (
+                teamMembers.map((member) => (
+                  <label key={member.id} className="flex items-center space-x-3">
+                    <input
+                      type="checkbox"
+                      checked={formData.team_members.includes(member.id)}
+                      onChange={() => handleTeamMemberToggle(member.id)}
+                      className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                    />
+                    <div className="flex-1">
+                      <div className="text-sm font-medium text-gray-900">{member.full_name}</div>
+                      <div className="text-xs text-gray-500">{member.email}</div>
+                    </div>
+                  </label>
+                ))
+              )}
+            </div>
+          </div>
+
+          <div className="flex justify-end space-x-3 pt-4">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 font-medium"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="px-6 py-2 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-lg hover:from-blue-700 hover:to-purple-700 font-medium disabled:opacity-50"
+            >
+              {loading ? 'Updating...' : 'Update Project'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
+
 // Profile Update Component
 const ProfileView = ({ user, onProfileUpdate }) => {
   const [profileData, setProfileData] = useState({
