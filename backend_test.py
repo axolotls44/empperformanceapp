@@ -41,6 +41,466 @@ def print_warning(message):
 def print_info(message):
     print(f"{Colors.BLUE}ℹ️  {message}{Colors.ENDC}")
 
+class MailchimpConfigurationTester:
+    def __init__(self):
+        self.session = requests.Session()
+        self.admin_token = None
+        self.admin_user = None
+        
+    def login_admin(self):
+        """Login as admin for email service testing"""
+        try:
+            response = self.session.post(f"{API_BASE}/auth/login", json={
+                "username": "admin",
+                "password": "admin123"
+            })
+            
+            if response.status_code == 200:
+                data = response.json()
+                self.admin_token = data['access_token']
+                self.admin_user = data['user']
+                print_success(f"Admin login successful - Email: {self.admin_user['email']}")
+                return True
+            else:
+                print_error(f"Admin login failed: {response.status_code} - {response.text}")
+                return False
+        except Exception as e:
+            print_error(f"Admin login error: {str(e)}")
+            return False
+
+    def test_current_mailchimp_configuration(self):
+        """Test GET /api/settings/email-service - Check current Mailchimp settings"""
+        print_test_header("Current Mailchimp Configuration Status")
+        
+        if not self.login_admin():
+            return False
+        
+        success = True
+        
+        try:
+            headers = {"Authorization": f"Bearer {self.admin_token}"}
+            response = self.session.get(f"{API_BASE}/settings/email-service", headers=headers)
+            
+            if response.status_code == 200:
+                settings = response.json()
+                print_success("Successfully retrieved email service settings")
+                
+                # Check current provider and Mailchimp configuration
+                current_provider = settings.get('current_provider', 'unknown')
+                mailchimp_configured = settings.get('mailchimp_configured', False)
+                mailchimp_connection_status = settings.get('mailchimp_connection_status', 'unknown')
+                
+                print_info(f"🔍 CURRENT EMAIL SERVICE STATUS:")
+                print_info(f"  - Current provider: {current_provider}")
+                print_info(f"  - Mailchimp configured: {mailchimp_configured}")
+                print_info(f"  - Mailchimp connection status: {mailchimp_connection_status}")
+                
+                # Check if user switched to Mailchimp
+                if current_provider == "mailchimp":
+                    print_success("✅ Email service provider is set to Mailchimp")
+                    
+                    if mailchimp_configured:
+                        print_success("✅ Mailchimp is marked as configured")
+                    else:
+                        print_error("❌ Mailchimp provider selected but not properly configured")
+                        success = False
+                    
+                    # Check connection status
+                    if mailchimp_connection_status == "connected":
+                        print_success("✅ Mailchimp shows as connected")
+                    elif mailchimp_connection_status == "not_configured":
+                        print_error("❌ Mailchimp connection status: not_configured (missing credentials)")
+                        success = False
+                    elif mailchimp_connection_status == "disconnected":
+                        print_warning("⚠️ Mailchimp connection status: disconnected (invalid credentials)")
+                    else:
+                        print_warning(f"⚠️ Mailchimp connection status: {mailchimp_connection_status}")
+                        
+                else:
+                    print_warning(f"⚠️ Current provider is '{current_provider}', not 'mailchimp'")
+                    print_info("💡 User may need to switch to Mailchimp provider")
+                
+                # Check other providers for comparison
+                openai_configured = settings.get('openai_configured', False)
+                brevo_configured = settings.get('brevo_configured', False)
+                
+                print_info(f"\n📊 ALL EMAIL PROVIDERS STATUS:")
+                print_info(f"  - OpenAI configured: {openai_configured}")
+                print_info(f"  - Mailchimp configured: {mailchimp_configured}")
+                print_info(f"  - Brevo configured: {brevo_configured}")
+                        
+            else:
+                print_error(f"Failed to get email service settings: {response.status_code} - {response.text}")
+                success = False
+                
+        except Exception as e:
+            print_error(f"Email service status test error: {str(e)}")
+            success = False
+        
+        return success
+
+    def test_mailchimp_credential_validation(self):
+        """Test Mailchimp API key format and credential validation"""
+        print_test_header("Mailchimp Credential Validation")
+        
+        success = True
+        
+        try:
+            # Check backend .env file for Mailchimp credentials
+            print_info("🔍 CHECKING BACKEND .ENV MAILCHIMP CREDENTIALS:")
+            
+            # Read backend .env file
+            env_file_path = "/app/backend/.env"
+            mailchimp_api_key = ""
+            mailchimp_from_email = ""
+            email_service_provider = ""
+            
+            try:
+                with open(env_file_path, 'r') as f:
+                    for line in f:
+                        line = line.strip()
+                        if line.startswith('MAILCHIMP_API_KEY='):
+                            mailchimp_api_key = line.split('=', 1)[1].strip('"')
+                        elif line.startswith('MAILCHIMP_FROM_EMAIL='):
+                            mailchimp_from_email = line.split('=', 1)[1].strip('"')
+                        elif line.startswith('EMAIL_SERVICE_PROVIDER='):
+                            email_service_provider = line.split('=', 1)[1].strip('"')
+                
+                print_info(f"  - EMAIL_SERVICE_PROVIDER: '{email_service_provider}'")
+                print_info(f"  - MAILCHIMP_API_KEY: '{mailchimp_api_key}'")
+                print_info(f"  - MAILCHIMP_FROM_EMAIL: '{mailchimp_from_email}'")
+                
+                # Validate API key format
+                if mailchimp_api_key:
+                    if mailchimp_api_key.startswith('md-'):
+                        print_success("✅ Mailchimp API key has correct format (starts with 'md-')")
+                        print_info(f"  - API key length: {len(mailchimp_api_key)} characters")
+                    else:
+                        print_error("❌ Mailchimp API key does NOT start with 'md-' (invalid format)")
+                        print_info("💡 Valid Mailchimp Transactional API keys should start with 'md-'")
+                        success = False
+                else:
+                    print_error("❌ MAILCHIMP_API_KEY is empty in backend/.env")
+                    success = False
+                
+                # Validate from email
+                if mailchimp_from_email:
+                    if '@' in mailchimp_from_email and '.' in mailchimp_from_email:
+                        print_success(f"✅ Mailchimp from email appears valid: {mailchimp_from_email}")
+                    else:
+                        print_error(f"❌ Mailchimp from email appears invalid: {mailchimp_from_email}")
+                        success = False
+                else:
+                    print_error("❌ MAILCHIMP_FROM_EMAIL is empty in backend/.env")
+                    success = False
+                
+                # Check provider setting
+                if email_service_provider == "mailchimp":
+                    print_success("✅ EMAIL_SERVICE_PROVIDER is set to 'mailchimp'")
+                else:
+                    print_warning(f"⚠️ EMAIL_SERVICE_PROVIDER is '{email_service_provider}', not 'mailchimp'")
+                    print_info("💡 This may cause runtime vs .env discrepancy")
+                
+            except Exception as e:
+                print_error(f"Failed to read backend .env file: {str(e)}")
+                success = False
+                
+        except Exception as e:
+            print_error(f"Credential validation test error: {str(e)}")
+            success = False
+        
+        return success
+
+    def test_mailchimp_test_email_failure(self):
+        """Test POST /api/settings/email-service/test - Get exact error details"""
+        print_test_header("Mailchimp Test Email Failure Analysis")
+        
+        if not self.admin_token:
+            if not self.login_admin():
+                return False
+        
+        success = True
+        
+        try:
+            headers = {"Authorization": f"Bearer {self.admin_token}"}
+            
+            print_info(f"🧪 TESTING EMAIL SERVICE WITH ADMIN EMAIL: {self.admin_user['email']}")
+            response = self.session.post(f"{API_BASE}/settings/email-service/test", headers=headers)
+            
+            if response.status_code == 200:
+                test_result = response.json()
+                print_success("Email service test endpoint responded successfully")
+                
+                # Analyze test result
+                test_success = test_result.get('success', False)
+                test_message = test_result.get('message', '')
+                provider = test_result.get('provider', 'unknown')
+                
+                print_info(f"📊 TEST RESULTS:")
+                print_info(f"  - Provider used: {provider}")
+                print_info(f"  - Test success: {test_success}")
+                print_info(f"  - Test message: {test_message}")
+                
+                # Check if this matches user's reported error
+                expected_error = "Failed to send test email using mailchimp service"
+                
+                if not test_success:
+                    print_error("❌ EMAIL SERVICE TEST FAILED")
+                    
+                    if expected_error.lower() in test_message.lower():
+                        print_success("✅ EXACT ERROR MATCH: This reproduces the user's reported error!")
+                        print_info(f"🎯 User reported: '{expected_error}'")
+                        print_info(f"🎯 API returned: '{test_message}'")
+                    else:
+                        print_warning("⚠️ Different error message than user reported")
+                        print_info(f"Expected: '{expected_error}'")
+                        print_info(f"Got: '{test_message}'")
+                    
+                    # Analyze error type
+                    message_lower = test_message.lower()
+                    
+                    if 'mailchimp' in message_lower:
+                        print_info("🔍 Error is Mailchimp-related")
+                        
+                        if 'api key' in message_lower or 'invalid' in message_lower:
+                            print_warning("🔑 Likely API key issue")
+                        elif 'not configured' in message_lower or 'missing' in message_lower:
+                            print_warning("⚙️ Likely configuration issue")
+                        elif 'connection' in message_lower or 'ping' in message_lower:
+                            print_warning("🌐 Likely connection issue")
+                    
+                    success = False
+                else:
+                    print_success("✅ Email service test PASSED - no issues detected")
+                    print_info("💡 This suggests the Mailchimp configuration issue may be resolved")
+                        
+            else:
+                print_error(f"Email service test request failed: {response.status_code} - {response.text}")
+                success = False
+                
+        except Exception as e:
+            print_error(f"Email service test error: {str(e)}")
+            success = False
+        
+        return success
+
+    def test_direct_mailchimp_reminder(self):
+        """Test direct email notification via task reminder to confirm Mailchimp issue"""
+        print_test_header("Direct Mailchimp Email Notification Test")
+        
+        if not self.admin_token:
+            if not self.login_admin():
+                return False
+        
+        success = True
+        
+        try:
+            headers = {"Authorization": f"Bearer {self.admin_token}"}
+            
+            # Get a task to send reminder for
+            tasks_response = self.session.get(f"{API_BASE}/tasks", headers=headers)
+            
+            if tasks_response.status_code == 200:
+                tasks = tasks_response.json()
+                
+                if tasks:
+                    test_task = tasks[0]
+                    task_id = test_task['id']
+                    print_success(f"Found test task for Mailchimp notification: {test_task['title']}")
+                    
+                    # Send email reminder to test Mailchimp notification system
+                    reminder_data = {
+                        "message": "Testing Mailchimp email notification system - diagnosing user's reported issue",
+                        "send_email": True,
+                        "send_whatsapp": False
+                    }
+                    
+                    print_info(f"📧 SENDING EMAIL REMINDER TO TEST MAILCHIMP...")
+                    response = self.session.post(f"{API_BASE}/tasks/{task_id}/reminders", 
+                                               json=reminder_data, headers=headers)
+                    
+                    if response.status_code == 200:
+                        reminder_result = response.json()
+                        print_success("Reminder API call successful")
+                        
+                        # Analyze email sending status
+                        email_sent = reminder_result.get('email_sent', False)
+                        whatsapp_sent = reminder_result.get('whatsapp_sent', False)
+                        sent_to = reminder_result.get('sent_to', 'unknown')
+                        
+                        print_info(f"📊 NOTIFICATION RESULTS:")
+                        print_info(f"  - Email sent status: {email_sent}")
+                        print_info(f"  - WhatsApp sent status: {whatsapp_sent}")
+                        print_info(f"  - Sent to user ID: {sent_to}")
+                        
+                        if not email_sent:
+                            print_error("❌ EMAIL NOT SENT - Confirms Mailchimp delivery failure!")
+                            print_warning("📋 API returns success (200 OK) but email_sent=false")
+                            print_warning("🎯 This matches the user's issue: Mailchimp service not working")
+                            print_info("💡 Root cause: Mailchimp credentials missing or invalid")
+                            success = False
+                        else:
+                            print_success("✅ Email notification sent successfully via Mailchimp")
+                            print_info("💡 Mailchimp configuration appears to be working")
+                            
+                    else:
+                        print_error(f"Failed to send reminder: {response.status_code} - {response.text}")
+                        success = False
+                        
+                else:
+                    print_warning("No tasks found to test Mailchimp email notification")
+                    
+            else:
+                print_error(f"Failed to get tasks: {tasks_response.status_code}")
+                success = False
+                
+        except Exception as e:
+            print_error(f"Direct Mailchimp notification test error: {str(e)}")
+            success = False
+        
+        return success
+
+    def test_mailchimp_connection_status(self):
+        """Test Mailchimp connection status and ping functionality"""
+        print_test_header("Mailchimp Connection Status & Ping Test")
+        
+        if not self.admin_token:
+            if not self.login_admin():
+                return False
+        
+        success = True
+        
+        try:
+            headers = {"Authorization": f"Bearer {self.admin_token}"}
+            
+            # Get detailed email service settings
+            response = self.session.get(f"{API_BASE}/settings/email-service", headers=headers)
+            
+            if response.status_code == 200:
+                settings = response.json()
+                
+                mailchimp_connection_status = settings.get('mailchimp_connection_status', 'unknown')
+                mailchimp_configured = settings.get('mailchimp_configured', False)
+                current_provider = settings.get('current_provider', 'unknown')
+                
+                print_info(f"🔍 MAILCHIMP CONNECTION ANALYSIS:")
+                print_info(f"  - Current provider: {current_provider}")
+                print_info(f"  - Mailchimp configured: {mailchimp_configured}")
+                print_info(f"  - Connection status: {mailchimp_connection_status}")
+                
+                # Analyze connection status
+                if mailchimp_connection_status == "connected":
+                    print_success("✅ Mailchimp shows as 'connected'")
+                    print_info("💡 This suggests API key is valid and Mailchimp ping succeeded")
+                    
+                elif mailchimp_connection_status == "not_configured":
+                    print_error("❌ Mailchimp shows as 'not_configured'")
+                    print_info("🔍 This indicates missing MAILCHIMP_API_KEY or MAILCHIMP_FROM_EMAIL")
+                    print_info("💡 Solution: Set proper Mailchimp credentials in backend/.env")
+                    success = False
+                    
+                elif mailchimp_connection_status == "disconnected":
+                    print_error("❌ Mailchimp shows as 'disconnected'")
+                    print_info("🔍 This indicates invalid API key or Mailchimp ping failed")
+                    print_info("💡 Solution: Verify Mailchimp API key is correct and active")
+                    success = False
+                    
+                else:
+                    print_warning(f"⚠️ Unexpected connection status: {mailchimp_connection_status}")
+                    if "error" in str(mailchimp_connection_status).lower():
+                        print_error("❌ Connection status indicates an error")
+                        success = False
+                
+                # Check configuration consistency
+                if current_provider == "mailchimp" and not mailchimp_configured:
+                    print_error("❌ CONFIGURATION INCONSISTENCY:")
+                    print_error("   Provider set to 'mailchimp' but mailchimp_configured=false")
+                    print_info("💡 This explains why test emails fail")
+                    success = False
+                
+                # Provide specific guidance based on status
+                if not success:
+                    print_info("\n🔧 RECOMMENDED ACTIONS:")
+                    
+                    if mailchimp_connection_status == "not_configured":
+                        print_info("1. Obtain Mailchimp Transactional API key from:")
+                        print_info("   https://mailchimp.com/developer/transactional/")
+                        print_info("2. Set MAILCHIMP_API_KEY='md-your-api-key' in backend/.env")
+                        print_info("3. Set MAILCHIMP_FROM_EMAIL='verified@yourdomain.com' in backend/.env")
+                        print_info("4. Ensure from email is verified in Mailchimp account")
+                        print_info("5. Restart backend: sudo supervisorctl restart backend")
+                    
+                    elif mailchimp_connection_status == "disconnected":
+                        print_info("1. Verify API key is correct and starts with 'md-'")
+                        print_info("2. Check if API key is active in Mailchimp account")
+                        print_info("3. Verify from email is verified in Mailchimp")
+                        print_info("4. Test API key directly in Mailchimp dashboard")
+                        
+            else:
+                print_error(f"Failed to get connection status: {response.status_code}")
+                success = False
+                
+        except Exception as e:
+            print_error(f"Connection status test error: {str(e)}")
+            success = False
+        
+        return success
+
+    def run_mailchimp_diagnosis(self):
+        """Run comprehensive Mailchimp configuration diagnosis"""
+        print_test_header("MAILCHIMP EMAIL SERVICE DIAGNOSIS")
+        print_info("🎯 INVESTIGATING: 'Failed to send test email using mailchimp service'")
+        print_info("📋 USER ISSUE: Email configuration persistence fixed but Mailchimp still failing")
+        
+        results = []
+        
+        # Test 1: Current Mailchimp Configuration
+        results.append(("Current Mailchimp Configuration", self.test_current_mailchimp_configuration()))
+        
+        # Test 2: Mailchimp Credential Validation
+        results.append(("Mailchimp Credential Validation", self.test_mailchimp_credential_validation()))
+        
+        # Test 3: Mailchimp Connection Status
+        results.append(("Mailchimp Connection Status", self.test_mailchimp_connection_status()))
+        
+        # Test 4: Test Email Failure Analysis
+        results.append(("Test Email Failure Analysis", self.test_mailchimp_test_email_failure()))
+        
+        # Test 5: Direct Mailchimp Notification
+        results.append(("Direct Mailchimp Notification", self.test_direct_mailchimp_reminder()))
+        
+        # Summary and Diagnosis
+        print_test_header("MAILCHIMP DIAGNOSIS SUMMARY")
+        
+        passed_tests = 0
+        total_tests = len(results)
+        
+        for test_name, result in results:
+            if result:
+                print_success(f"✅ {test_name}: PASSED")
+                passed_tests += 1
+            else:
+                print_error(f"❌ {test_name}: FAILED")
+        
+        print_info(f"\n📊 DIAGNOSIS RESULTS: {passed_tests}/{total_tests} tests passed")
+        
+        # Provide final diagnosis
+        if passed_tests == 0:
+            print_error("🚨 CRITICAL: All Mailchimp tests failed - major configuration issue")
+            print_info("💡 LIKELY CAUSE: Missing or invalid Mailchimp credentials")
+        elif passed_tests < total_tests // 2:
+            print_warning("⚠️ MAJOR ISSUES: Multiple Mailchimp configuration problems detected")
+            print_info("💡 LIKELY CAUSE: Incomplete or incorrect Mailchimp setup")
+        elif passed_tests < total_tests:
+            print_warning("⚠️ MINOR ISSUES: Some Mailchimp configuration problems detected")
+            print_info("💡 LIKELY CAUSE: Partial configuration or credential issues")
+        else:
+            print_success("🎉 All Mailchimp tests passed - configuration appears correct!")
+            print_info("💡 If user still reports issues, check email delivery logs")
+        
+        return passed_tests == total_tests
+
+
 class EmailServiceQuotaTester:
     def __init__(self):
         self.session = requests.Session()
