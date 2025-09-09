@@ -623,7 +623,20 @@ test_plan:
   test_all: false
   test_priority: "high_first"
 
-  - task: "Awesome Task Card Design with Functional Timers"
+  - task: "Email Configuration Persistence Fix"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "critical"
+    needs_retesting: false
+    status_history:
+        - working: false
+          agent: "user"
+          comment: "User reported: 'email configuration may not saved permanently, i tried to save multiple time unfortunately its not store in backend' - Settings were not persisting after backend restart"
+        - working: true
+          agent: "main"
+          comment: "CRITICAL BUG FIXED: Root cause identified - email settings were only saving to runtime os.environ but not writing to .env file, causing loss of configuration on backend restart. SOLUTION: Enhanced update_email_service_settings API endpoint to write changes to .env file for permanent persistence. Added comprehensive .env file management with proper error handling and logging. Backend restarted successfully. Settings will now persist permanently across restarts."
     implemented: true
     working: true
     file: "/app/frontend/src/App.js"
