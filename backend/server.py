@@ -1434,37 +1434,109 @@ async def update_email_service_settings(
     global BREVO_API_KEY, BREVO_FROM_EMAIL, BREVO_FROM_NAME
     
     try:
-        # Update environment variables
-        if settings.openai_api_key is not None:
+        # Prepare the .env file updates
+        env_file_path = os.path.join(os.path.dirname(__file__), '.env')
+        env_updates = {}
+        
+        # Update environment variables and prepare .env updates
+        if settings.openai_api_key is not None and settings.openai_api_key.strip():
             os.environ['EMERGENT_LLM_KEY'] = settings.openai_api_key
+            env_updates['EMERGENT_LLM_KEY'] = settings.openai_api_key
         
         if settings.mailchimp_api_key is not None:
             os.environ['MAILCHIMP_API_KEY'] = settings.mailchimp_api_key
             MAILCHIMP_API_KEY = settings.mailchimp_api_key
+            env_updates['MAILCHIMP_API_KEY'] = settings.mailchimp_api_key
         
         if settings.mailchimp_from_email is not None:
             os.environ['MAILCHIMP_FROM_EMAIL'] = settings.mailchimp_from_email
             MAILCHIMP_FROM_EMAIL = settings.mailchimp_from_email
+            env_updates['MAILCHIMP_FROM_EMAIL'] = settings.mailchimp_from_email
         
         if settings.mailchimp_from_name is not None:
             os.environ['MAILCHIMP_FROM_NAME'] = settings.mailchimp_from_name
             MAILCHIMP_FROM_NAME = settings.mailchimp_from_name
+            env_updates['MAILCHIMP_FROM_NAME'] = settings.mailchimp_from_name
         
         if settings.brevo_api_key is not None:
             os.environ['BREVO_API_KEY'] = settings.brevo_api_key
             BREVO_API_KEY = settings.brevo_api_key
+            env_updates['BREVO_API_KEY'] = settings.brevo_api_key
         
         if settings.brevo_from_email is not None:
             os.environ['BREVO_FROM_EMAIL'] = settings.brevo_from_email
             BREVO_FROM_EMAIL = settings.brevo_from_email
+            env_updates['BREVO_FROM_EMAIL'] = settings.brevo_from_email
         
         if settings.brevo_from_name is not None:
             os.environ['BREVO_FROM_NAME'] = settings.brevo_from_name
             BREVO_FROM_NAME = settings.brevo_from_name
+            env_updates['BREVO_FROM_NAME'] = settings.brevo_from_name
         
         # Update email service provider
         os.environ['EMAIL_SERVICE_PROVIDER'] = settings.provider
         EMAIL_SERVICE_PROVIDER = settings.provider
+        env_updates['EMAIL_SERVICE_PROVIDER'] = settings.provider
+        
+        # Write updates to .env file for persistence
+        if env_updates:
+            try:
+                # Read current .env file
+                env_lines = []
+                if os.path.exists(env_file_path):
+                    with open(env_file_path, 'r') as f:
+                        env_lines = f.readlines()
+                
+                # Create a dictionary of current env vars
+                current_env = {}
+                for line in env_lines:
+                    line = line.strip()
+                    if line and not line.startswith('#') and '=' in line:
+                        key, value = line.split('=', 1)
+                        current_env[key] = value
+                
+                # Update with new values
+                current_env.update(env_updates)
+                
+                # Write back to .env file
+                with open(env_file_path, 'w') as f:
+                    # Write header
+                    f.write('MONGO_URL="mongodb://localhost:27017"\n')
+                    f.write('DB_NAME="task_management_db"\n')
+                    f.write('CORS_ORIGINS="*"\n')
+                    f.write('JWT_SECRET_KEY="your-super-secret-jwt-key-change-this-in-production-123456789"\n')
+                    
+                    # Write LLM key
+                    emergent_key = current_env.get('EMERGENT_LLM_KEY', '').strip('"')
+                    f.write(f'EMERGENT_LLM_KEY="{emergent_key}"\n')
+                    f.write('\n')
+                    
+                    # Write email service configuration
+                    f.write('# Email Service Configuration\n')
+                    provider = current_env.get('EMAIL_SERVICE_PROVIDER', 'openai').strip('"')
+                    f.write(f'EMAIL_SERVICE_PROVIDER="{provider}"\n')
+                    
+                    # Write Mailchimp settings
+                    mailchimp_key = current_env.get('MAILCHIMP_API_KEY', '').strip('"')
+                    mailchimp_email = current_env.get('MAILCHIMP_FROM_EMAIL', '').strip('"')
+                    mailchimp_name = current_env.get('MAILCHIMP_FROM_NAME', 'TaskFlow Pro').strip('"')
+                    f.write(f'MAILCHIMP_API_KEY="{mailchimp_key}"\n')
+                    f.write(f'MAILCHIMP_FROM_EMAIL="{mailchimp_email}"\n')
+                    f.write(f'MAILCHIMP_FROM_NAME="{mailchimp_name}"\n')
+                    
+                    # Write Brevo settings
+                    brevo_key = current_env.get('BREVO_API_KEY', '').strip('"')
+                    brevo_email = current_env.get('BREVO_FROM_EMAIL', '').strip('"')
+                    brevo_name = current_env.get('BREVO_FROM_NAME', 'TaskFlow Pro').strip('"')
+                    f.write(f'BREVO_API_KEY="{brevo_key}"\n')
+                    f.write(f'BREVO_FROM_EMAIL="{brevo_email}"\n')
+                    f.write(f'BREVO_FROM_NAME="{brevo_name}"\n')
+                
+                logging.info(f"Successfully updated .env file with email service settings")
+                
+            except Exception as env_error:
+                logging.error(f"Failed to update .env file: {str(env_error)}")
+                # Don't fail the request if .env update fails, just log it
         
         # Reinitialize services if needed
         if settings.provider == "mailchimp" and MAILCHIMP_API_KEY and MAILCHIMP_FROM_EMAIL:
@@ -1485,6 +1557,7 @@ async def update_email_service_settings(
         return await get_email_service_settings(current_user)
         
     except Exception as e:
+        logging.error(f"Failed to update email service settings: {str(e)}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to update email service settings: {str(e)}"
