@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Backend API Testing Suite for TaskFlow Pro
-Focus: Brevo (SendinBlue) Email Service Integration & Enhanced Settings API
+Focus: Email Service OpenAI Quota Issue Testing
 """
 
 import requests
