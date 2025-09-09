@@ -1889,114 +1889,19 @@ class ProjectsManagementTester:
 def main():
     print(f"{Colors.BOLD}{Colors.BLUE}")
     print("=" * 80)
-    print("TaskFlow Pro - Brevo Email Service Integration Test Suite")
+    print("TaskFlow Pro - Email Service OpenAI Quota Issue Testing")
     print("=" * 80)
     print(f"{Colors.ENDC}")
     
     print_info(f"Testing against: {API_BASE}")
+    print_info("Focus: Diagnosing 'Failed to send test email using openai service' error")
+    print_info("Expected issue: OpenAI API 429 'insufficient_quota' error")
     
-    # Test Brevo Email Service Integration
-    brevo_tester = BrevoEmailServiceTester()
+    # Run Email Service Quota Tests
+    quota_tester = EmailServiceQuotaTester()
+    success = quota_tester.run_all_tests()
     
-    brevo_tests = [
-        ("Settings API - GET Email Service", brevo_tester.test_settings_api_get_email_service),
-        ("Settings API - POST Email Service", brevo_tester.test_settings_api_post_email_service),
-        ("Settings API - Test Email Service", brevo_tester.test_settings_api_test_email_service),
-        ("Settings API - Admin-Only Access", brevo_tester.test_admin_only_access),
-        ("Enhanced Email Notification Function", brevo_tester.test_enhanced_email_notification_function),
-        ("Brevo Service Architecture", brevo_tester.test_brevo_service_architecture),
-    ]
-    
-    print(f"\n{Colors.BOLD}{Colors.BLUE}🔥 BREVO EMAIL SERVICE INTEGRATION TESTS{Colors.ENDC}")
-    print(f"{Colors.BLUE}{'='*60}{Colors.ENDC}")
-    
-    brevo_results = []
-    for test_name, test_func in brevo_tests:
-        try:
-            result = test_func()
-            brevo_results.append((test_name, result))
-        except Exception as e:
-            print_error(f"Test {test_name} crashed: {str(e)}")
-            brevo_results.append((test_name, False))
-    
-    # Test Projects Management (existing functionality)
-    projects_tester = ProjectsManagementTester()
-    
-    projects_tests = [
-        ("Role-based Project Access", projects_tester.test_get_projects_role_based_access),
-        ("Project Creation", projects_tester.test_create_project),
-        ("Project Updates", projects_tester.test_update_project),
-        ("Project Deletion", projects_tester.test_delete_project),
-        ("Team Member Management", projects_tester.test_team_member_management),
-        ("Project Data Enrichment", projects_tester.test_project_data_enrichment),
-    ]
-    
-    print(f"\n{Colors.BOLD}{Colors.BLUE}📋 PROJECTS MANAGEMENT TESTS (Baseline){Colors.ENDC}")
-    print(f"{Colors.BLUE}{'='*60}{Colors.ENDC}")
-    
-    projects_results = []
-    for test_name, test_func in projects_tests:
-        try:
-            result = test_func()
-            projects_results.append((test_name, result))
-        except Exception as e:
-            print_error(f"Test {test_name} crashed: {str(e)}")
-            projects_results.append((test_name, False))
-    
-    # Print comprehensive summary
-    print(f"\n{Colors.BOLD}{Colors.BLUE}{'='*80}{Colors.ENDC}")
-    print(f"{Colors.BOLD}{Colors.BLUE}COMPREHENSIVE TEST SUMMARY{Colors.ENDC}")
-    print(f"{Colors.BOLD}{Colors.BLUE}{'='*80}{Colors.ENDC}")
-    
-    # Brevo Integration Results
-    print(f"\n{Colors.BOLD}🔥 BREVO EMAIL SERVICE INTEGRATION:{Colors.ENDC}")
-    brevo_passed = 0
-    brevo_total = len(brevo_results)
-    
-    for test_name, result in brevo_results:
-        if result:
-            print_success(f"{test_name}")
-            brevo_passed += 1
-        else:
-            print_error(f"{test_name}")
-    
-    # Projects Management Results
-    print(f"\n{Colors.BOLD}📋 PROJECTS MANAGEMENT (Baseline):{Colors.ENDC}")
-    projects_passed = 0
-    projects_total = len(projects_results)
-    
-    for test_name, result in projects_results:
-        if result:
-            print_success(f"{test_name}")
-            projects_passed += 1
-        else:
-            print_error(f"{test_name}")
-    
-    # Overall Results
-    total_passed = brevo_passed + projects_passed
-    total_tests = brevo_total + projects_total
-    
-    print(f"\n{Colors.BOLD}OVERALL RESULTS:{Colors.ENDC}")
-    print(f"Brevo Integration: {brevo_passed}/{brevo_total} tests passed")
-    print(f"Projects Management: {projects_passed}/{projects_total} tests passed")
-    print(f"Total: {total_passed}/{total_tests} tests passed")
-    
-    if brevo_passed == brevo_total:
-        print_success("🎉 All Brevo Email Service Integration tests PASSED!")
-        brevo_success = True
-    else:
-        print_error(f"❌ {brevo_total - brevo_passed} Brevo integration tests FAILED")
-        brevo_success = False
-    
-    if projects_passed == projects_total:
-        print_success("✅ All Projects Management tests PASSED!")
-        projects_success = True
-    else:
-        print_warning(f"⚠️ {projects_total - projects_passed} Projects Management tests failed (baseline)")
-        projects_success = False
-    
-    # Return success based on Brevo tests (main focus)
-    return brevo_success
+    return success
 
 if __name__ == "__main__":
     success = main()
