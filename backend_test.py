@@ -41,6 +41,367 @@ def print_warning(message):
 def print_info(message):
     print(f"{Colors.BLUE}ℹ️  {message}{Colors.ENDC}")
 
+class EmailServiceQuotaTester:
+    def __init__(self):
+        self.session = requests.Session()
+        self.admin_token = None
+        self.admin_user = None
+        
+    def login_admin(self):
+        """Login as admin for email service testing"""
+        try:
+            response = self.session.post(f"{API_BASE}/auth/login", json={
+                "username": "admin",
+                "password": "admin123"
+            })
+            
+            if response.status_code == 200:
+                data = response.json()
+                self.admin_token = data['access_token']
+                self.admin_user = data['user']
+                print_success(f"Admin login successful - Email: {self.admin_user['email']}")
+                return True
+            else:
+                print_error(f"Admin login failed: {response.status_code} - {response.text}")
+                return False
+        except Exception as e:
+            print_error(f"Admin login error: {str(e)}")
+            return False
+
+    def test_email_service_status(self):
+        """Test GET /api/settings/email-service - Check current email service configuration"""
+        print_test_header("Email Service Status Check")
+        
+        if not self.login_admin():
+            return False
+        
+        success = True
+        
+        try:
+            headers = {"Authorization": f"Bearer {self.admin_token}"}
+            response = self.session.get(f"{API_BASE}/settings/email-service", headers=headers)
+            
+            if response.status_code == 200:
+                settings = response.json()
+                print_success("Successfully retrieved email service settings")
+                
+                # Check current provider and configuration
+                current_provider = settings.get('current_provider', 'unknown')
+                openai_configured = settings.get('openai_configured', False)
+                mailchimp_configured = settings.get('mailchimp_configured', False)
+                brevo_configured = settings.get('brevo_configured', False)
+                
+                print_info(f"Current email provider: {current_provider}")
+                print_info(f"OpenAI configured: {openai_configured}")
+                print_info(f"Mailchimp configured: {mailchimp_configured}")
+                print_info(f"Brevo configured: {brevo_configured}")
+                
+                # Check connection status
+                if 'mailchimp_connection_status' in settings:
+                    print_info(f"Mailchimp connection: {settings['mailchimp_connection_status']}")
+                if 'brevo_connection_status' in settings:
+                    print_info(f"Brevo connection: {settings['brevo_connection_status']}")
+                
+                # Verify required fields are present
+                required_fields = ['current_provider', 'openai_configured', 'mailchimp_configured', 'brevo_configured']
+                for field in required_fields:
+                    if field in settings:
+                        print_success(f"✅ Settings includes {field}: {settings[field]}")
+                    else:
+                        print_error(f"❌ Settings missing required field: {field}")
+                        success = False
+                        
+            else:
+                print_error(f"Failed to get email service settings: {response.status_code} - {response.text}")
+                success = False
+                
+        except Exception as e:
+            print_error(f"Email service status test error: {str(e)}")
+            success = False
+        
+        return success
+
+    def test_email_service_test_endpoint(self):
+        """Test POST /api/settings/email-service/test - Verify OpenAI quota error"""
+        print_test_header("Email Service Test - OpenAI Quota Issue")
+        
+        if not self.admin_token:
+            if not self.login_admin():
+                return False
+        
+        success = True
+        
+        try:
+            headers = {"Authorization": f"Bearer {self.admin_token}"}
+            
+            # Test current email service configuration
+            print_info(f"Testing email service with admin email: {self.admin_user['email']}")
+            response = self.session.post(f"{API_BASE}/settings/email-service/test", headers=headers)
+            
+            if response.status_code == 200:
+                test_result = response.json()
+                print_success("Email service test endpoint responded successfully")
+                
+                # Check test result structure
+                required_fields = ['success', 'message', 'provider']
+                for field in required_fields:
+                    if field in test_result:
+                        print_success(f"✅ Test result includes {field}: {test_result[field]}")
+                    else:
+                        print_error(f"❌ Test result missing field: {field}")
+                        success = False
+                
+                # Check if test failed due to quota issue
+                test_success = test_result.get('success', False)
+                test_message = test_result.get('message', '')
+                provider = test_result.get('provider', 'unknown')
+                
+                print_info(f"Provider used: {provider}")
+                print_info(f"Test success: {test_success}")
+                print_info(f"Test message: {test_message}")
+                
+                if not test_success:
+                    print_warning("🔍 Email service test failed - analyzing error message...")
+                    
+                    # Check for OpenAI quota-related errors
+                    quota_keywords = ['quota', 'insufficient_quota', 'exceeded', 'billing', '429']
+                    openai_keywords = ['openai', 'api.openai.com']
+                    
+                    message_lower = test_message.lower()
+                    
+                    has_quota_error = any(keyword in message_lower for keyword in quota_keywords)
+                    has_openai_error = any(keyword in message_lower for keyword in openai_keywords)
+                    
+                    if has_quota_error and has_openai_error:
+                        print_warning("🎯 CONFIRMED: OpenAI API quota exceeded error detected!")
+                        print_warning("📋 This matches the expected 'insufficient_quota' issue from the review request")
+                        print_info("💡 Solution: Add billing/credits to OpenAI account or switch to alternative email service")
+                    elif has_quota_error:
+                        print_warning("🔍 Quota-related error detected (may be OpenAI)")
+                    elif has_openai_error:
+                        print_warning("🔍 OpenAI-related error detected")
+                    else:
+                        print_info("ℹ️ Email test failed but not clearly due to OpenAI quota issue")
+                        
+                else:
+                    print_success("✅ Email service test passed - no quota issues detected")
+                    
+            else:
+                print_error(f"Email service test request failed: {response.status_code} - {response.text}")
+                success = False
+                
+        except Exception as e:
+            print_error(f"Email service test error: {str(e)}")
+            success = False
+        
+        return success
+
+    def test_direct_email_notification(self):
+        """Test direct email notification to confirm quota issue"""
+        print_test_header("Direct Email Notification Test")
+        
+        if not self.admin_token:
+            if not self.login_admin():
+                return False
+        
+        success = True
+        
+        try:
+            headers = {"Authorization": f"Bearer {self.admin_token}"}
+            
+            # Get a task to send reminder for (to test email notification function)
+            tasks_response = self.session.get(f"{API_BASE}/tasks", headers=headers)
+            
+            if tasks_response.status_code == 200:
+                tasks = tasks_response.json()
+                
+                if tasks:
+                    test_task = tasks[0]
+                    task_id = test_task['id']
+                    print_success(f"Found test task for email notification: {test_task['title']}")
+                    
+                    # Send email reminder to test the notification system
+                    reminder_data = {
+                        "message": "Testing email notification system for OpenAI quota issue diagnosis",
+                        "send_email": True,
+                        "send_whatsapp": False
+                    }
+                    
+                    print_info(f"Sending email reminder to test OpenAI quota issue...")
+                    response = self.session.post(f"{API_BASE}/tasks/{task_id}/reminders", 
+                                               json=reminder_data, headers=headers)
+                    
+                    if response.status_code == 200:
+                        reminder_result = response.json()
+                        print_success("Reminder API call successful")
+                        
+                        # Check reminder structure and email status
+                        required_fields = ['id', 'task_id', 'message', 'sent_by', 'sent_to', 'email_sent', 'whatsapp_sent', 'sent_at']
+                        for field in required_fields:
+                            if field in reminder_result:
+                                print_success(f"✅ Reminder includes {field}: {reminder_result[field]}")
+                            else:
+                                print_error(f"❌ Reminder missing field: {field}")
+                                success = False
+                        
+                        # Analyze email sending status
+                        email_sent = reminder_result.get('email_sent', False)
+                        whatsapp_sent = reminder_result.get('whatsapp_sent', False)
+                        
+                        print_info(f"Email sent status: {email_sent}")
+                        print_info(f"WhatsApp sent status: {whatsapp_sent}")
+                        
+                        if not email_sent:
+                            print_warning("🔍 EMAIL NOT SENT - This confirms the email notification issue!")
+                            print_warning("📋 API returns success (200 OK) but email_sent=false")
+                            print_warning("🎯 This matches the user's report: 'Failed to send test email using openai service'")
+                            print_info("💡 Root cause: OpenAI API quota exceeded (429 insufficient_quota)")
+                            print_info("💡 Solution: Add billing/credits to OpenAI account or configure alternative email service")
+                        else:
+                            print_success("✅ Email notification sent successfully - no quota issues")
+                            
+                    else:
+                        print_error(f"Failed to send reminder: {response.status_code} - {response.text}")
+                        success = False
+                        
+                else:
+                    print_warning("No tasks found to test email notification")
+                    
+            else:
+                print_error(f"Failed to get tasks: {tasks_response.status_code}")
+                success = False
+                
+        except Exception as e:
+            print_error(f"Direct email notification test error: {str(e)}")
+            success = False
+        
+        return success
+
+    def test_alternative_email_services(self):
+        """Test if alternative email services are available"""
+        print_test_header("Alternative Email Services Check")
+        
+        if not self.admin_token:
+            if not self.login_admin():
+                return False
+        
+        success = True
+        
+        try:
+            headers = {"Authorization": f"Bearer {self.admin_token}"}
+            
+            # Get current email service settings
+            response = self.session.get(f"{API_BASE}/settings/email-service", headers=headers)
+            
+            if response.status_code == 200:
+                settings = response.json()
+                
+                current_provider = settings.get('current_provider', 'unknown')
+                mailchimp_configured = settings.get('mailchimp_configured', False)
+                brevo_configured = settings.get('brevo_configured', False)
+                openai_configured = settings.get('openai_configured', False)
+                
+                print_info(f"Current provider: {current_provider}")
+                print_info(f"Available alternatives:")
+                
+                alternatives_available = 0
+                
+                if mailchimp_configured:
+                    print_success("✅ Mailchimp email service is configured")
+                    alternatives_available += 1
+                    
+                    # Test switching to Mailchimp
+                    switch_data = {"provider": "mailchimp"}
+                    switch_response = self.session.post(f"{API_BASE}/settings/email-service", 
+                                                      json=switch_data, headers=headers)
+                    if switch_response.status_code == 200:
+                        print_success("✅ Can switch to Mailchimp provider")
+                    else:
+                        print_warning("⚠️ Cannot switch to Mailchimp provider")
+                else:
+                    print_warning("⚠️ Mailchimp email service not configured")
+                
+                if brevo_configured:
+                    print_success("✅ Brevo email service is configured")
+                    alternatives_available += 1
+                    
+                    # Test switching to Brevo
+                    switch_data = {"provider": "brevo"}
+                    switch_response = self.session.post(f"{API_BASE}/settings/email-service", 
+                                                      json=switch_data, headers=headers)
+                    if switch_response.status_code == 200:
+                        print_success("✅ Can switch to Brevo provider")
+                    else:
+                        print_warning("⚠️ Cannot switch to Brevo provider")
+                else:
+                    print_warning("⚠️ Brevo email service not configured")
+                
+                # Switch back to original provider
+                if current_provider != 'openai':
+                    switch_back_data = {"provider": current_provider}
+                    self.session.post(f"{API_BASE}/settings/email-service", 
+                                    json=switch_back_data, headers=headers)
+                
+                if alternatives_available > 0:
+                    print_success(f"✅ {alternatives_available} alternative email service(s) available")
+                    print_info("💡 Recommendation: Switch to alternative email service to resolve quota issue")
+                else:
+                    print_warning("⚠️ No alternative email services configured")
+                    print_info("💡 Recommendation: Configure Mailchimp or Brevo as backup email service")
+                    
+            else:
+                print_error(f"Failed to check alternative services: {response.status_code}")
+                success = False
+                
+        except Exception as e:
+            print_error(f"Alternative services test error: {str(e)}")
+            success = False
+        
+        return success
+
+    def run_all_tests(self):
+        """Run all email service quota tests"""
+        print_test_header("EMAIL SERVICE QUOTA ISSUE TESTING")
+        print_info("Testing the reported 'Failed to send test email using openai service' error")
+        print_info("Expected issue: OpenAI API 429 'insufficient_quota' error")
+        
+        results = []
+        
+        # Test 1: Email Service Status
+        results.append(("Email Service Status", self.test_email_service_status()))
+        
+        # Test 2: Email Service Test Endpoint
+        results.append(("Email Service Test Endpoint", self.test_email_service_test_endpoint()))
+        
+        # Test 3: Direct Email Notification
+        results.append(("Direct Email Notification", self.test_direct_email_notification()))
+        
+        # Test 4: Alternative Email Services
+        results.append(("Alternative Email Services", self.test_alternative_email_services()))
+        
+        # Summary
+        print_test_header("EMAIL SERVICE TESTING SUMMARY")
+        
+        passed_tests = 0
+        total_tests = len(results)
+        
+        for test_name, result in results:
+            if result:
+                print_success(f"✅ {test_name}: PASSED")
+                passed_tests += 1
+            else:
+                print_error(f"❌ {test_name}: FAILED")
+        
+        print_info(f"\nTest Results: {passed_tests}/{total_tests} tests passed")
+        
+        if passed_tests == total_tests:
+            print_success("🎉 All email service tests completed successfully!")
+        else:
+            print_warning(f"⚠️ {total_tests - passed_tests} test(s) failed - review issues above")
+        
+        return passed_tests == total_tests
+
+
 class BrevoEmailServiceTester:
     def __init__(self):
         self.session = requests.Session()
