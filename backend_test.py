@@ -2346,23 +2346,27 @@ class ProjectsManagementTester:
         
         return success
 
-def main():
-    print(f"{Colors.BOLD}{Colors.BLUE}")
-    print("=" * 80)
-    print("TaskFlow Pro - Email Service OpenAI Quota Issue Testing")
-    print("=" * 80)
-    print(f"{Colors.ENDC}")
-    
-    print_info(f"Testing against: {API_BASE}")
-    print_info("Focus: Diagnosing 'Failed to send test email using openai service' error")
-    print_info("Expected issue: OpenAI API 429 'insufficient_quota' error")
-    
-    # Run Email Service Quota Tests
-    quota_tester = EmailServiceQuotaTester()
-    success = quota_tester.run_all_tests()
-    
-    return success
-
 if __name__ == "__main__":
-    success = main()
-    sys.exit(0 if success else 1)
+    print_test_header("TASKFLOW PRO BACKEND API TESTING")
+    print_info("🎯 FOCUS: Mailchimp Email Service Configuration Issue")
+    print_info("📋 USER REPORT: 'Failed to send test email using mailchimp service'")
+    print_info("🔍 GOAL: Diagnose exact Mailchimp configuration problem")
+    
+    # Run Mailchimp Configuration Diagnosis
+    mailchimp_tester = MailchimpConfigurationTester()
+    mailchimp_success = mailchimp_tester.run_mailchimp_diagnosis()
+    
+    # Final Summary
+    print_test_header("FINAL TESTING SUMMARY")
+    
+    if mailchimp_success:
+        print_success("🎉 MAILCHIMP DIAGNOSIS COMPLETED SUCCESSFULLY!")
+        print_info("✅ All Mailchimp configuration tests passed")
+        print_info("💡 If user still reports issues, problem may be elsewhere")
+    else:
+        print_error("🚨 MAILCHIMP CONFIGURATION ISSUES DETECTED!")
+        print_info("❌ One or more Mailchimp tests failed")
+        print_info("💡 Review failed tests above for specific issues to fix")
+    
+    print_info(f"\n📊 OVERALL RESULT: {'SUCCESS' if mailchimp_success else 'ISSUES FOUND'}")
+    print_info("🔚 Testing completed - check results above for detailed findings")
