@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Backend API Testing Suite for TaskFlow Pro
-Focus: Email Service OpenAI Quota Issue Testing
+Focus: Mailchimp Email Service Configuration Issue Testing
 """
 
 import requests
